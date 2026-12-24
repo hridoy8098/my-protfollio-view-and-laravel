@@ -1,0 +1,90 @@
+[
+  {
+    "value": "ai-ml",
+    "label": "AI & Machine Learning",
+    "icon": "bi-cpu",
+    "position": 1,
+    "accent": "#A78BFA",
+    "accent2": "#F472B6"
+  },
+  {
+    "value": "web-dev",
+    "label": "Web Development",
+    "icon": "bi-code-slash",
+    "position": 2,
+    "accent": "#38BDF8",
+    "accent2": "#22D3EE"
+  },
+  {
+    "value": "laravel-backend",
+    "label": "Backend & Cloud",
+    "icon": "bi-server",
+    "position": 3,
+    "accent": "#34D399",
+    "accent2": "#2DD4BF"
+  },
+  {
+    "value": "mobile-cross-platform",
+    "label": "Mobile & Cross-Platform",
+    "icon": "bi-phone",
+    "position": 4,
+    "accent": "#FB923C",
+    "accent2": "#F472B6"
+  },
+  {
+    "value": "devops-infrastructure",
+    "label": "DevOps & Infrastructure",
+    "icon": "bi-diagram-3",
+    "position": 5,
+    "accent": "#22D3EE",
+    "accent2": "#818CF8"
+  },
+  {
+    "value": "cybersecurity",
+    "label": "Cybersecurity",
+    "icon": "bi-shield-lock",
+    "position": 6,
+    "accent": "#FB7185",
+    "accent2": "#F59E0B"
+  },
+  {
+    "value": "data-engineering",
+    "label": "Data Engineering",
+    "icon": "bi-database-gear",
+    "position": 7,
+    "accent": "#60A5FA",
+    "accent2": "#34D399"
+  },
+  {
+    "value": "blockchain-web3",
+    "label": "Blockchain & Web3",
+    "icon": "bi-boxes",
+    "position": 8,
+    "accent": "#FBBF24",
+    "accent2": "#A78BFA"
+  },
+  {
+    "value": "developer-tools-dx",
+    "label": "Developer Tools & DX",
+    "icon": "bi-tools",
+    "position": 9,
+    "accent": "#2DD4BF",
+    "accent2": "#A3E635"
+  },
+  {
+    "value": "emerging-tech",
+    "label": "Emerging Tech",
+    "icon": "bi-lightning-charge",
+    "position": 10,
+    "accent": "#E879F9",
+    "accent2": "#38BDF8"
+  },
+  {
+    "value": "career",
+    "label": "Career & Productivity",
+    "icon": "bi-rocket-takeoff",
+    "position": 11,
+    "accent": "#FBBF24",
+    "accent2": "#F472B6"
+  }
+]

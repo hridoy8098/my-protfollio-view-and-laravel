@@ -1,0 +1,833 @@
+[
+  {
+    "title": "Modern Data Pipelines: Ingestion, Transformation, and Orchestration",
+    "slug": "modern-data-pipelines-ingestion-transformation",
+    "keyword": "data engineering pipeline design",
+    "meta": "Build modern data pipelines: ingestion patterns, transformation with dbt, orchestration with Airflow, and data quality checks for reliable analytics.",
+    "tags": [
+      "Data Engineering",
+      "ETL",
+      "ELT",
+      "Airflow",
+      "Analytics"
+    ],
+    "diagram": {
+      "title": "Modern data pipeline flow",
+      "steps": [
+        "Ingest data into a raw layer",
+        "Transform and model the data",
+        "Orchestrate pipeline runs with retries",
+        "Validate data quality",
+        "Serve curated data to consumers"
+      ]
+    },
+    "intro": [
+      "Data engineering turns raw data into trusted, usable information. Modern pipelines ingest from databases, APIs, and events, transform with SQL-based tools, and orchestrate with schedulers that retry and alert on failure.",
+      "This guide covers ingestion, transformation, orchestration, and data quality practices that keep analytics reliable. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Ingestion Patterns",
+        "paragraphs": [
+          "Ingestion brings data from source systems into your platform. Batch ingestion runs on a schedule, streaming processes events as they happen.",
+          "Choose batch for daily reports and streaming for dashboards and alerts. Land raw data immutably for reprocessing."
+        ]
+      },
+      {
+        "heading": "Transformation with dbt",
+        "paragraphs": [
+          "dbt lets analysts and engineers transform data with SQL. Models are versioned, tested, and documented.",
+          "Build incremental models that process only new data, reducing cost and runtime on large tables."
+        ]
+      },
+      {
+        "heading": "Orchestration with Airflow",
+        "paragraphs": [
+          "Apache Airflow schedules and monitors pipeline runs as DAGs. Tasks have retries, dependencies, and alerts.",
+          "Keep DAGs idempotent so re-running a failed task does not duplicate data."
+        ]
+      },
+      {
+        "heading": "Data Quality and Observability",
+        "paragraphs": [
+          "Add data quality tests for freshness, volume, nulls, and referential integrity at every stage.",
+          "Alert when tables stop updating or row counts drop unexpectedly."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Ingest raw data immutably from all sources.",
+      "Transform with versioned, tested SQL models.",
+      "Orchestrate pipelines as idempotent DAGs.",
+      "Monitor freshness, volume, and schema changes."
+    ],
+    "faq": [
+      {
+        "q": "ETL or ELT?",
+        "a": "Use ELT when your warehouse can transform efficiently. Use ETL when you must transform before loading."
+      },
+      {
+        "q": "How often should pipelines run?",
+        "a": "Match the schedule to business needs: daily for reports, streaming for alerts."
+      },
+      {
+        "q": "What makes a good data quality test?",
+        "a": "It catches real problems, runs automatically, and alerts before bad data reaches dashboards."
+      }
+    ],
+    "conclusion": "Modern data engineering is about trust as much as technology. Build pipelines that ingest reliably, transform transparently, orchestrate durably, and validate quality. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": true
+  },
+  {
+    "title": "Data Warehousing: Star Schema, Snowflake, and Query Optimization",
+    "slug": "data-warehousing-star-schema-query-optimization",
+    "keyword": "data warehouse design star schema",
+    "meta": "Design data warehouses with star and snowflake schemas, optimize queries, and manage costs in Snowflake, BigQuery, and Redshift.",
+    "tags": [
+      "Data Warehouse",
+      "SQL",
+      "Analytics",
+      "Snowflake",
+      "BigQuery"
+    ],
+    "diagram": {
+      "title": "Data warehouse query flow",
+      "steps": [
+        "Load fact and dimension tables",
+        "Analysts join facts to dimensions",
+        "Warehouse executes the query",
+        "Results return for dashboards"
+      ]
+    },
+    "intro": [
+      "A data warehouse centralizes data for analysis. Schema design and query optimization determine whether dashboards load in seconds or minutes, and whether costs stay predictable.",
+      "This guide covers star and snowflake schemas, distribution keys, clustering, and cost-control techniques for cloud warehouses."
+    ],
+    "sections": [
+      {
+        "heading": "Star Schema Design",
+        "paragraphs": [
+          "A star schema has a central fact table surrounded by dimension tables. Facts record events; dimensions describe who, what, where, when.",
+          "Denormalize dimensions intentionally. Star schemas are simpler to query and perform better for BI tools."
+        ]
+      },
+      {
+        "heading": "Snowflake Schema Tradeoffs",
+        "paragraphs": [
+          "A snowflake schema normalizes dimensions further. It saves storage but adds joins, which can slow queries.",
+          "Prefer star schemas for analytics unless storage cost or integrity demands normalization."
+        ]
+      },
+      {
+        "heading": "Query Optimization in Cloud Warehouses",
+        "paragraphs": [
+          "Cloud warehouses charge by data scanned or compute time. Filter early, select only needed columns, avoid SELECT *.",
+          "Use clustering or partitioning on frequently filtered columns."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "Cost Management",
+        "paragraphs": [
+          "Cloud warehouse costs grow with storage, compute, and transfer. Set budgets, monitor query costs, use materialized views.",
+          "Charge back warehouse costs to teams so they optimize their own queries."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Model data with star schemas for analytics.",
+      "Filter early and select only needed columns.",
+      "Cluster or partition on filtered columns.",
+      "Monitor and charge back warehouse costs."
+    ],
+    "faq": [
+      {
+        "q": "Snowflake the tool or schema?",
+        "a": "Both exist. Snowflake is a cloud data warehouse; a snowflake schema is a normalized dimensional model."
+      },
+      {
+        "q": "How do I reduce warehouse costs?",
+        "a": "Avoid SELECT *, filter on clustered columns, use materialized views, set cost alerts."
+      },
+      {
+        "q": "When should I denormalize?",
+        "a": "Denormalize dimensions in analytics warehouses to simplify queries and improve BI performance."
+      }
+    ],
+    "conclusion": "Data warehousing rewards careful design. Model for analysts, optimize for cost, and validate queries before they become expensive habits. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Apache Spark for Large-Scale Data Processing",
+    "slug": "apache-spark-large-scale-data-processing",
+    "keyword": "apache spark data processing",
+    "meta": "Process large-scale data with Apache Spark: RDDs, DataFrames, Spark SQL, and structured streaming on clusters and cloud platforms.",
+    "tags": [
+      "Apache Spark",
+      "Data Engineering",
+      "Big Data",
+      "Scala",
+      "Python"
+    ],
+    "diagram": {
+      "title": "Spark data processing flow",
+      "steps": [
+        "Data is read into distributed partitions",
+        "Transformations build a lazy DAG",
+        "Actions trigger execution across the cluster",
+        "Results are written to storage"
+      ]
+    },
+    "intro": [
+      "Apache Spark is a unified engine for large-scale data processing. It distributes work across clusters and provides APIs in Python, Scala, SQL, and R.",
+      "This guide covers Spark architecture, DataFrames, Spark SQL, structured streaming, and performance tuning for data engineers."
+    ],
+    "sections": [
+      {
+        "heading": "Spark Architecture",
+        "paragraphs": [
+          "Spark runs a driver program that coordinates executors on worker nodes. Data is split into partitions processed in parallel.",
+          "Understand the driver-executor model to size clusters and debug failures."
+        ]
+      },
+      {
+        "heading": "DataFrames and Spark SQL",
+        "paragraphs": [
+          "DataFrames provide a typed, SQL-like API over distributed data. Spark SQL lets you query DataFrames with standard SQL.",
+          "Use the Catalyst optimizer and Tungsten execution for efficient query plans."
+        ]
+      },
+      {
+        "heading": "Structured Streaming",
+        "paragraphs": [
+          "Structured Streaming processes live data streams as incremental micro-batches. It integrates with Kafka, Kinesis, and file sources.",
+          "Use checkpointing for fault tolerance and watermarks for late data."
+        ]
+      },
+      {
+        "heading": "Performance Tuning",
+        "paragraphs": [
+          "Choose the right partition count to match your cluster. Avoid data skew by salting keys or using skew hints.",
+          "Cache reused DataFrames and broadcast small tables in joins."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Understand the Spark driver-executor model.",
+      "Use DataFrames and Spark SQL for structured data.",
+      "Process live streams with Structured Streaming.",
+      "Tune partitioning and avoid data skew."
+    ],
+    "faq": [
+      {
+        "q": "Spark or Pandas?",
+        "a": "Use Pandas for small data on one machine. Use Spark for data that exceeds memory or needs a cluster."
+      },
+      {
+        "q": "Can Spark run on cloud platforms?",
+        "a": "Yes. Run Spark on EMR, Dataproc, HDInsight, or Databricks."
+      },
+      {
+        "q": "What is a Spark partition?",
+        "a": "A partition is a slice of data processed by one task. More partitions mean more parallelism."
+      }
+    ],
+    "conclusion": "Apache Spark makes large-scale data processing practical. Master the execution model, DataFrames, streaming, and tuning to process data at any scale. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "dbt Analytics Engineering: Transform Data with SQL",
+    "slug": "dbt-analytics-engineering-transform-data",
+    "keyword": "dbt analytics engineering sql",
+    "meta": "Transform data with dbt: SQL models, tests, documentation, snapshots, and CI for analytics engineering on modern data warehouses.",
+    "tags": [
+      "dbt",
+      "Analytics Engineering",
+      "SQL",
+      "Data Warehouse",
+      "Data Engineering"
+    ],
+    "diagram": {
+      "title": "dbt analytics workflow",
+      "steps": [
+        "Write SQL models in dbt",
+        "dbt compiles and runs models",
+        "Tests validate model outputs",
+        "Documentation and snapshots are generated"
+      ]
+    },
+    "intro": [
+      "dbt (data build tool) lets analysts and engineers transform data in the warehouse using SQL. Models are version-controlled, tested, and documented.",
+      "This guide covers dbt models, tests, documentation, snapshots, and integrating dbt into analytics workflows. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "dbt Models",
+        "paragraphs": [
+          "dbt models are SELECT statements materialized as tables or views. Use ref() to reference other models and build DAGs.",
+          "Organize models into staging, intermediate, and mart layers."
+        ]
+      },
+      {
+        "heading": "Tests and Data Quality",
+        "paragraphs": [
+          "dbt tests assert uniqueness, not null, accepted values, and relationships. Run tests after every model build.",
+          "Add custom tests for business-specific data quality rules."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Documentation and Snapshots",
+        "paragraphs": [
+          "dbt generates documentation from model descriptions and column metadata. Snapshots track slowly changing dimensions over time.",
+          "Publish docs so the whole team understands the data model."
+        ]
+      },
+      {
+        "heading": "CI and Deployment",
+        "paragraphs": [
+          "Run dbt in CI to test and build models before deployment. Use dbt Cloud or dbt Core with orchestrators.",
+          "Schedule dbt runs to keep marts fresh for analysts."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Transform data with SQL models in dbt.",
+      "Test models for quality and relationships.",
+      "Document models for the whole team.",
+      "Schedule dbt runs to keep data fresh."
+    ],
+    "faq": [
+      {
+        "q": "dbt or Airflow?",
+        "a": "dbt transforms data; Airflow orchestrates pipelines. Use them together: Airflow schedules dbt runs."
+      },
+      {
+        "q": "Does dbt extract or load data?",
+        "a": "No. dbt transforms data already in the warehouse. Use Fivetran or Airbyte for EL."
+      },
+      {
+        "q": "What is a dbt snapshot?",
+        "a": "A snapshot records changes to a table over time, tracking slowly changing dimensions."
+      }
+    ],
+    "conclusion": "dbt makes analytics engineering accessible with SQL. Build tested, documented models and keep your data warehouse reliable and understandable. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Apache Airflow Orchestration for Data Pipelines",
+    "slug": "apache-airflow-orchestration-data-pipelines",
+    "keyword": "apache airflow orchestration",
+    "meta": "Orchestrate data pipelines with Apache Airflow: DAGs, operators, sensors, scheduling, and monitoring for reliable batch workflows.",
+    "tags": [
+      "Apache Airflow",
+      "Data Engineering",
+      "Orchestration",
+      "Python",
+      "ETL"
+    ],
+    "diagram": {
+      "title": "Airflow DAG execution",
+      "steps": [
+        "Define a DAG with tasks and dependencies",
+        "Airflow schedules the DAG",
+        "Operators execute work on workers",
+        "Task state is tracked in the metadata database"
+      ]
+    },
+    "intro": [
+      "Apache Airflow programmatically authors, schedules, and monitors workflows. Pipelines are defined as DAGs in Python with retries, dependencies, and alerting.",
+      "This guide covers Airflow DAGs, operators, sensors, scheduling, and best practices for production data orchestration."
+    ],
+    "sections": [
+      {
+        "heading": "DAGs and Tasks",
+        "paragraphs": [
+          "An Airflow DAG is a collection of tasks with directional dependencies. Define DAGs in Python files in the dags folder.",
+          "Use the Airflow UI to visualize DAG structure and task status."
+        ]
+      },
+      {
+        "heading": "Operators and Sensors",
+        "paragraphs": [
+          "Operators perform work: PythonOperator, BashOperator, database operators. Sensors wait for external conditions.",
+          "Choose the right operator for each integration point."
+        ]
+      },
+      {
+        "heading": "Scheduling and Backfills",
+        "paragraphs": [
+          "Schedule DAGs with cron intervals or timetables. Use catchup to process historical intervals.",
+          "Backfill re-runs a DAG for past dates without manual intervention."
+        ]
+      },
+      {
+        "heading": "Production Best Practices",
+        "paragraphs": [
+          "Keep tasks idempotent and fast. Avoid XComs for large data; use external storage instead.",
+          "Monitor task failures and set up alerting for SLAs."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Define pipelines as DAGs with clear dependencies.",
+      "Use operators and sensors for integrations.",
+      "Keep tasks idempotent for safe retries.",
+      "Monitor failures and alert on SLA breaches."
+    ],
+    "faq": [
+      {
+        "q": "Can Airflow stream data?",
+        "a": "Airflow orchestrates batch workflows. Use Kafka or Spark Streaming for continuous streaming."
+      },
+      {
+        "q": "Where does Airflow store state?",
+        "a": "In a metadata database (PostgreSQL or MySQL) and task logs in storage."
+      },
+      {
+        "q": "Is Airflow hard to scale?",
+        "a": "Use the Celery or Kubernetes executor to scale workers horizontally."
+      }
+    ],
+    "conclusion": "Apache Airflow makes data orchestration reliable and observable. Define DAGs, use operators, keep tasks idempotent, and monitor everything. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Data Lakehouse Architecture: Combining Lakes and Warehouses",
+    "slug": "data-lakehouse-architecture-lakes-warehouses",
+    "keyword": "data lakehouse architecture",
+    "meta": "Design a data lakehouse: combine data lakes and warehouses with Delta Lake, Iceberg, or Hudi for ACID transactions on object storage.",
+    "tags": [
+      "Data Lakehouse",
+      "Delta Lake",
+      "Apache Iceberg",
+      "Data Lake",
+      "Analytics"
+    ],
+    "diagram": {
+      "title": "Data lakehouse architecture",
+      "steps": [
+        "Raw data lands in object storage",
+        "Table format adds ACID and schema enforcement",
+        "Engines query the same table concurrently",
+        "BI and ML consume curated tables"
+      ]
+    },
+    "intro": [
+      "A data lakehouse combines the low-cost storage of data lakes with the management and ACID transactions of data warehouses.",
+      "This guide covers lakehouse architecture, table formats (Delta Lake, Iceberg, Hudi), and query engines. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Lakehouse Concepts",
+        "paragraphs": [
+          "A lakehouse stores data in open formats on object storage (S3, ADLS, GCS). Table formats add ACID transactions and schema enforcement.",
+          "One copy of data serves BI, ML, and analytics workloads."
+        ]
+      },
+      {
+        "heading": "Table Formats: Delta, Iceberg, Hudi",
+        "paragraphs": [
+          "Delta Lake, Apache Iceberg, and Apache Hudi provide ACID transactions, time travel, and schema evolution on object storage.",
+          "Choose a format based on your engine ecosystem and vendor support."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Query Engines",
+        "paragraphs": [
+          "Engines such as Spark, Trino, DuckDB, and Databricks SQL query lakehouse tables directly.",
+          "Push predicates and prune partitions to reduce data scanned."
+        ]
+      },
+      {
+        "heading": "Governance and Sharing",
+        "paragraphs": [
+          "Use a catalog such as Unity Catalog or Polaris to govern access across engines and teams.",
+          "Share data securely with open sharing protocols instead of copying."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Store data once in open formats on object storage.",
+      "Use a table format for ACID and schema enforcement.",
+      "Query with Spark, Trino, or DuckDB.",
+      "Govern access with a centralized catalog."
+    ],
+    "faq": [
+      {
+        "q": "Lakehouse or warehouse?",
+        "a": "A lakehouse suits cheap storage and mixed workloads. A warehouse suits pure BI with strong governance."
+      },
+      {
+        "q": "Which table format should I use?",
+        "a": "Delta Lake (Databricks/Azure), Iceberg (open/Nebula), or Hudi (Hadoop ecosystems)."
+      },
+      {
+        "q": "Can I run BI on a lakehouse?",
+        "a": "Yes. Connect BI tools to lakehouse tables through ODBC/JDBC or native connectors."
+      }
+    ],
+    "conclusion": "A data lakehouse unifies storage and analytics. Use table formats and open catalogs to build a governed, multi-engine data platform. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Stream Processing with Apache Kafka",
+    "slug": "stream-processing-apache-kafka",
+    "keyword": "apache kafka stream processing",
+    "meta": "Process event streams with Apache Kafka: producers, consumers, topics, Kafka Streams, and exactly-once semantics for real-time data.",
+    "tags": [
+      "Apache Kafka",
+      "Stream Processing",
+      "Data Engineering",
+      "Event Streaming",
+      "Backend"
+    ],
+    "diagram": {
+      "title": "Kafka stream processing flow",
+      "steps": [
+        "Producers publish events to topics",
+        "Brokers store and replicate events",
+        "Consumers read events from topics",
+        "Kafka Streams transforms and aggregates streams"
+      ]
+    },
+    "intro": [
+      "Apache Kafka is a distributed event streaming platform. It publishes, subscribes to, stores, and processes streams of records in real time.",
+      "This guide covers Kafka producers, consumers, topics, Kafka Streams, and building real-time data pipelines. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Producers and Topics",
+        "paragraphs": [
+          "Producers publish records to Kafka topics, which are partitioned and replicated across brokers.",
+          "Choose a partitioning key to distribute load and preserve ordering per key."
+        ]
+      },
+      {
+        "heading": "Consumers and Consumer Groups",
+        "paragraphs": [
+          "Consumers read from topics and track offsets. Consumer groups share topic partitions for parallel processing.",
+          "Commit offsets to resume processing after failures."
+        ]
+      },
+      {
+        "heading": "Kafka Streams",
+        "paragraphs": [
+          "Kafka Streams is a client library for stateful stream processing: joins, aggregations, and windowing.",
+          "Build microservices that transform streams without a separate cluster."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "Exactly-Once Semantics",
+        "paragraphs": [
+          "Kafka supports exactly-once processing with idempotent producers and transactional consumers.",
+          "Use exactly-once for financial and critical business pipelines."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Publish events to partitioned, replicated topics.",
+      "Read with consumer groups for parallel processing.",
+      "Transform streams with Kafka Streams.",
+      "Use exactly-once semantics for critical pipelines."
+    ],
+    "faq": [
+      {
+        "q": "Kafka or RabbitMQ?",
+        "a": "Kafka is for high-throughput event streaming. RabbitMQ is for traditional message queuing."
+      },
+      {
+        "q": "How long does Kafka keep data?",
+        "a": "Kafka retains data by time or size policy. Configure retention per topic."
+      },
+      {
+        "q": "Do I need Zookeeper?",
+        "a": "Newer Kafka versions use KRaft instead of Zookeeper for metadata management."
+      }
+    ],
+    "conclusion": "Apache Kafka is the backbone of real-time data pipelines. Publish events, consume with groups, transform streams, and process exactly once. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Data Quality and Observability at Scale",
+    "slug": "data-quality-observability-scale",
+    "keyword": "data quality observability",
+    "meta": "Implement data quality and observability: freshness, volume, schema, lineage, and alerts to trust data across the organization.",
+    "tags": [
+      "Data Quality",
+      "Data Observability",
+      "Data Engineering",
+      "Analytics",
+      "Reliability"
+    ],
+    "diagram": {
+      "title": "Data observability flow",
+      "steps": [
+        "Data is ingested and transformed",
+        "Monitors check quality metrics",
+        "Anomalies trigger alerts to engineers",
+        "Issues are resolved and documented"
+      ]
+    },
+    "intro": [
+      "Bad data leads to bad decisions. Data quality and observability detect, alert on, and help resolve data issues before they reach downstream consumers.",
+      "This guide covers data quality dimensions, monitoring, alerting, lineage, and building trust in data. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Data Quality Dimensions",
+        "paragraphs": [
+          "Measure freshness, volume, schema, completeness, and uniqueness. Track these over time to establish baselines.",
+          "Focus on the dimensions that matter most to downstream consumers."
+        ]
+      },
+      {
+        "heading": "Monitoring and Alerting",
+        "paragraphs": [
+          "Monitor pipelines and tables continuously. Alert on anomalies such as missing data, schema changes, or volume drops.",
+          "Route alerts to the team that owns the affected data."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Data Lineage",
+        "paragraphs": [
+          "Lineage maps how data flows from sources to consumers. Use lineage to assess blast radius when something breaks.",
+          "Integrate lineage with your catalog and orchestration tools."
+        ]
+      },
+      {
+        "heading": "Building Trust",
+        "paragraphs": [
+          "Publish data quality dashboards and SLAs. Communicate incidents and resolutions transparently.",
+          "Make data quality a shared responsibility between producers and consumers."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Measure freshness, volume, schema, and completeness.",
+      "Alert on anomalies and route to data owners.",
+      "Map data lineage for impact analysis.",
+      "Make data quality a shared responsibility."
+    ],
+    "faq": [
+      {
+        "q": "Data quality or observability?",
+        "a": "Quality is the state of data. Observability is the practice of understanding and monitoring that state."
+      },
+      {
+        "q": "Who owns data quality?",
+        "a": "Data producers own quality; data consumers define expectations. Share responsibility."
+      },
+      {
+        "q": "How do I reduce alert noise?",
+        "a": "Alert only on anomalies that matter to consumers. Use baselines and anomaly detection."
+      }
+    ],
+    "conclusion": "Data quality and observability make data trustworthy. Monitor dimensions, alert on anomalies, map lineage, and communicate transparently. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Snowflake Cost Optimization and Performance",
+    "slug": "snowflake-cost-optimization-performance",
+    "keyword": "snowflake cost optimization",
+    "meta": "Optimize Snowflake costs and performance: warehouse sizing, clustering, query pruning, result caching, and resource monitors.",
+    "tags": [
+      "Snowflake",
+      "Data Warehouse",
+      "Cost Optimization",
+      "SQL",
+      "Analytics"
+    ],
+    "diagram": {
+      "title": "Snowflake cost and performance flow",
+      "steps": [
+        "Queries run on virtual warehouses",
+        "Result caching serves repeated queries",
+        "Clustering prunes micro-partitions",
+        "Resource monitors control spend"
+      ]
+    },
+    "intro": [
+      "Snowflake separates compute and storage, so you pay for warehouse usage and storage separately. Optimize both to control costs.",
+      "This guide covers Snowflake warehouse sizing, clustering keys, query optimization, result caching, and resource monitors."
+    ],
+    "sections": [
+      {
+        "heading": "Warehouse Sizing and Autoscaling",
+        "paragraphs": [
+          "Right-size warehouses for your workload. Start small and scale up only when queries need more compute.",
+          "Use auto-suspend to stop idle warehouses and auto-suspend policies to control spend."
+        ]
+      },
+      {
+        "heading": "Clustering and Micro-partitions",
+        "paragraphs": [
+          "Snowflake stores data in micro-partitions. Clustering keys co-locate related data for efficient pruning.",
+          "Cluster large tables on frequently filtered columns to reduce scanned data."
+        ]
+      },
+      {
+        "heading": "Query Optimization",
+        "paragraphs": [
+          "Avoid SELECT * on large tables. Filter early and use result caching for repeated queries.",
+          "Explain query profiles to find expensive operations."
+        ]
+      },
+      {
+        "heading": "Resource Monitors and Cost Allocation",
+        "paragraphs": [
+          "Use resource monitors to cap warehouse spend. Tag warehouses and queries for cost allocation.",
+          "Review cost dashboards monthly and right-size underused warehouses."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Right-size warehouses and use auto-suspend.",
+      "Cluster large tables on filtered columns.",
+      "Avoid SELECT * and use result caching.",
+      "Cap spend with resource monitors."
+    ],
+    "faq": [
+      {
+        "q": "Is Snowflake expensive?",
+        "a": "Cost depends on usage. Right-sizing warehouses and monitoring spend keeps costs predictable."
+      },
+      {
+        "q": "Can I separate dev and prod costs?",
+        "a": "Yes. Use separate warehouses and tags for cost allocation by environment and team."
+      },
+      {
+        "q": "Does clustering reduce cost?",
+        "a": "Yes. Clustering reduces data scanned per query, lowering compute credits."
+      }
+    ],
+    "conclusion": "Snowflake cost optimization means right-sized compute, smart clustering, and active spend monitoring. Control costs while keeping queries fast. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  },
+  {
+    "title": "Data Mesh Principles and Implementation",
+    "slug": "data-mesh-principles-implementation",
+    "keyword": "data mesh principles",
+    "meta": "Implement data mesh: domain-oriented data ownership, data as a product, self-serve infrastructure, and federated governance.",
+    "tags": [
+      "Data Mesh",
+      "Data Architecture",
+      "Data Governance",
+      "Data Engineering",
+      "Analytics"
+    ],
+    "diagram": {
+      "title": "Data mesh architecture",
+      "steps": [
+        "Domains own their data products",
+        "Data is discoverable and self-serve",
+        "Federated governance sets standards",
+        "Interoperability across domains"
+      ]
+    },
+    "intro": [
+      "Data mesh is a sociotechnical approach to data architecture. It decentralizes data ownership to domain teams and treats data as a product.",
+      "This guide covers data mesh principles, domain ownership, data products, self-serve platforms, and federated governance."
+    ],
+    "sections": [
+      {
+        "heading": "Domain-Oriented Ownership",
+        "paragraphs": [
+          "Data mesh assigns data ownership to domain teams closest to the data. Domains are accountable for quality and usability.",
+          "Central teams shift from owning data to enabling domains."
+        ]
+      },
+      {
+        "heading": "Data as a Product",
+        "paragraphs": [
+          "Treat data as a product with a defined interface, SLA, and documentation. Consumers discover and use data products through a catalog.",
+          "Data products are discoverable, addressable, trustworthy, and self-describing."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Self-Serve Data Platform",
+        "paragraphs": [
+          "A self-serve platform gives domain teams tools to ingest, transform, and serve data without central bottlenecks.",
+          "Platform teams build and maintain the infrastructure domains use."
+        ]
+      },
+      {
+        "heading": "Federated Governance",
+        "paragraphs": [
+          "Federated governance sets global standards for interoperability, security, and quality while domains execute locally.",
+          "Balance autonomy with compliance through policy-as-code and shared catalogs."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Assign data ownership to domain teams.",
+      "Treat data as a product with SLAs and docs.",
+      "Provide self-serve platform tools.",
+      "Govern federated standards and compliance."
+    ],
+    "faq": [
+      {
+        "q": "Is data mesh right for everyone?",
+        "a": "Data mesh suits large, complex organizations. Smaller teams may not need its overhead."
+      },
+      {
+        "q": "Do I need new technology?",
+        "a": "No. Data mesh is primarily organizational; use your existing stack with new ownership patterns."
+      },
+      {
+        "q": "How is governance federated?",
+        "a": "Central policy plus local execution. Domains own data; a central function sets interoperability standards."
+      }
+    ],
+    "conclusion": "Data mesh decentralizes data ownership while keeping it governed. Empower domains, treat data as a product, and federate standards. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "data-engineering",
+    "featured": false
+  }
+]

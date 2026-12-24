@@ -1,0 +1,2 @@
+# Hridoy AI Blog System Dependencies
+pyyaml>=6.0

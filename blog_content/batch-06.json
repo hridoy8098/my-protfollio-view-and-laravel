@@ -1,0 +1,833 @@
+[
+  {
+    "title": "OWASP Top 10 for Web Developers: Prevention and Defense",
+    "slug": "owasp-top-10-web-developers-prevention",
+    "keyword": "OWASP Top 10 web security",
+    "meta": "Understand the OWASP Top 10 web application security risks and how to prevent them: injection, broken access control, cryptographic failures, and more.",
+    "tags": [
+      "Security",
+      "OWASP",
+      "Web Development",
+      "Application Security",
+      "DevSecOps"
+    ],
+    "diagram": {
+      "title": "OWASP Top 10 prevention workflow",
+      "steps": [
+        "Identify the security risk",
+        "Apply the prevention control",
+        "Test with scans and review",
+        "Monitor for regressions"
+      ]
+    },
+    "intro": [
+      "The OWASP Top 10 is the standard awareness document for web application security risks. It lists the most critical vulnerabilities developers face, from injection to broken access control.",
+      "This guide explains each Top 10 risk in plain terms and shows concrete prevention techniques for modern web applications."
+    ],
+    "sections": [
+      {
+        "heading": "Injection Flaws",
+        "paragraphs": [
+          "Injection happens when untrusted data is sent to an interpreter as part of a command or query. SQL injection is the classic example.",
+          "Prevent injection with parameterized queries and prepared statements. Never concatenate user input into queries."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1 in this workflow."
+        }
+      },
+      {
+        "heading": "Broken Access Control",
+        "paragraphs": [
+          "Access control failures let users act outside their permissions: viewing other users' data or accessing admin functions.",
+          "Enforce authorization on every request. Deny by default and check resource ownership."
+        ]
+      },
+      {
+        "heading": "Cryptographic Failures",
+        "paragraphs": [
+          "Sensitive data must be encrypted in transit and at rest. Use TLS everywhere and strong hashing for passwords.",
+          "Never store passwords in plain text. Use bcrypt, Argon2, or scrypt with a unique salt."
+        ]
+      },
+      {
+        "heading": "Insecure Design",
+        "paragraphs": [
+          "Insecure design means security was not considered during architecture. Threat modeling prevents this.",
+          "Build security into features from the start instead of bolting it on after launch."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use parameterized queries to stop injection.",
+      "Enforce authorization on every request.",
+      "Encrypt data in transit and at rest.",
+      "Include security review in the design process."
+    ],
+    "faq": [
+      {
+        "q": "Is the OWASP Top 10 a checklist?",
+        "a": "No. It is an awareness document. Use it to prioritize, but assess your application's specific risks too."
+      },
+      {
+        "q": "How often should I review security?",
+        "a": "Review security continuously, with formal assessments before major releases."
+      },
+      {
+        "q": "Can tools find all vulnerabilities?",
+        "a": "No. Automated scanners help, but manual review catches logic flaws tools miss."
+      }
+    ],
+    "conclusion": "Web security is a shared responsibility. Understand the OWASP Top 10, apply the controls, test your defenses, and build applications that earn user trust. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": true
+  },
+  {
+    "title": "Zero Trust Network Architecture: Principles and Implementation",
+    "slug": "zero-trust-network-architecture",
+    "keyword": "zero trust network security",
+    "meta": "Implement Zero Trust networking: verify every request, least-privilege access, microsegmentation, and continuous authentication for modern infrastructure.",
+    "tags": [
+      "Security",
+      "Zero Trust",
+      "Networking",
+      "DevOps",
+      "Infrastructure"
+    ],
+    "diagram": {
+      "title": "Zero Trust network request flow",
+      "steps": [
+        "Client requests access to a resource",
+        "Identity and device are verified",
+        "Policy engine evaluates context and risk",
+        "Access granted for needed resource and time"
+      ]
+    },
+    "intro": [
+      "Zero Trust replaces the old castle-and-moat model. Instead of trusting everything inside the network, Zero Trust verifies every request, from every user and device, for every resource.",
+      "This guide covers Zero Trust principles, identity-based access, microsegmentation, and implementation without breaking productivity. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Never Trust, Always Verify",
+        "paragraphs": [
+          "Zero Trust assumes the network is already compromised. Every access request is authenticated, authorized, and encrypted regardless of origin.",
+          "Verify identity, device health, and context before granting access."
+        ]
+      },
+      {
+        "heading": "Least-Privilege Access",
+        "paragraphs": [
+          "Grant users and services only the access they need, only for the time they need it. Standing access is a risk.",
+          "Use role-based and attribute-based access control to manage permissions at scale."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2 in this workflow."
+        }
+      },
+      {
+        "heading": "Microsegmentation",
+        "paragraphs": [
+          "Divide the network into small, isolated segments. A compromised workload cannot move laterally to others.",
+          "Use host-based firewalls, service meshes, and cloud security groups to enforce segmentation."
+        ]
+      },
+      {
+        "heading": "Continuous Authentication and Monitoring",
+        "paragraphs": [
+          "Authentication is not a one-time event. Continuously evaluate user behavior, device health, and risk.",
+          "Log all access attempts and analyze for anomalies such as impossible travel."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Verify every request from every user and device.",
+      "Grant least-privilege, just-in-time access.",
+      "Segment networks to contain breaches.",
+      "Continuously authenticate and monitor sessions."
+    ],
+    "faq": [
+      {
+        "q": "Is Zero Trust a product?",
+        "a": "No. Zero Trust is a security architecture implemented with many tools and processes."
+      },
+      {
+        "q": "Does Zero Trust break user experience?",
+        "a": "Done well, it is transparent. Single sign-on makes verification invisible to legitimate users."
+      },
+      {
+        "q": "Where do I start with Zero Trust?",
+        "a": "Start with identity: strong authentication, device inventory, and least-privilege access."
+      }
+    ],
+    "conclusion": "Zero Trust is the security model for distributed workforces and cloud infrastructure. Verify everything, trust nothing, and contain breaches before they spread. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Application Security in CI/CD: DevSecOps Pipeline",
+    "slug": "devsecops-ci-cd-pipeline",
+    "keyword": "devsecops ci cd security",
+    "meta": "Integrate security into CI/CD pipelines: SAST, DAST, dependency scanning, container scanning, and policy as code for secure software delivery.",
+    "tags": [
+      "Security",
+      "DevSecOps",
+      "CI/CD",
+      "Application Security",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "DevSecOps pipeline flow",
+      "steps": [
+        "Developer commits code to version control",
+        "SAST scans source code",
+        "Dependency and container scans run in parallel",
+        "DAST scans the running app",
+        "Policy gates block insecure releases"
+      ]
+    },
+    "intro": [
+      "DevSecOps shifts security left, integrating security checks into the CI/CD pipeline instead of treating security as a final gate. Vulnerabilities are found and fixed before code reaches production.",
+      "This guide covers SAST, dependency scanning, container scanning, DAST, and policy as code in modern pipelines."
+    ],
+    "sections": [
+      {
+        "heading": "Static Application Security Testing",
+        "paragraphs": [
+          "SAST analyzes source code for vulnerabilities without running the application. It finds insecure patterns such as hardcoded secrets and SQL injection.",
+          "Integrate SAST into pull requests so developers get feedback before code is merged."
+        ]
+      },
+      {
+        "heading": "Dependency Scanning",
+        "paragraphs": [
+          "Modern applications depend on hundreds of libraries. Dependency scanning checks them for known vulnerabilities and outdated versions.",
+          "Use tools such as npm audit, Snyk, Dependabot, or OWASP Dependency-Check."
+        ]
+      },
+      {
+        "heading": "Container Image Scanning",
+        "paragraphs": [
+          "Container images can contain vulnerable OS packages and dependencies. Scan images before pushing to registries.",
+          "Scan in the pipeline and again in production registries. Block images with critical vulnerabilities."
+        ]
+      },
+      {
+        "heading": "Policy as Code",
+        "paragraphs": [
+          "Policy as code defines security requirements in code so they are enforced automatically. Reject insecure deployments.",
+          "Use Open Policy Agent (OPA) to evaluate policies during CI/CD and at admission time."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Run SAST on source code in pull requests.",
+      "Scan dependencies for known vulnerabilities.",
+      "Scan container images before publishing.",
+      "Enforce security policy as code."
+    ],
+    "faq": [
+      {
+        "q": "Does DevSecOps slow down delivery?",
+        "a": "Done well, it speeds delivery by finding issues early. Production bugs cost far more than pull-request fixes."
+      },
+      {
+        "q": "Can security be fully automated?",
+        "a": "Most checks can be automated, but architecture review and threat modeling still need people."
+      },
+      {
+        "q": "What tools should I start with?",
+        "a": "Start with SAST, dependency scanning, and container scanning in your CI/CD pipeline."
+      }
+    ],
+    "conclusion": "DevSecOps makes security part of delivery, not a bottleneck. Scan code, dependencies, and containers, enforce policy as code, and ship secure software faster. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Secure Authentication: MFA, Passwordless, and Session Management",
+    "slug": "secure-authentication-mfa-passwordless",
+    "keyword": "authentication security MFA",
+    "meta": "Build secure authentication systems: multi-factor authentication, passwordless login, session security, and protection against credential stuffing.",
+    "tags": [
+      "Security",
+      "Authentication",
+      "MFA",
+      "Identity",
+      "Web Security"
+    ],
+    "diagram": {
+      "title": "Secure authentication flow",
+      "steps": [
+        "User enters credentials or uses passwordless login",
+        "System verifies identity and device",
+        "MFA challenge is issued if required",
+        "Secure session is established and monitored"
+      ]
+    },
+    "intro": [
+      "Authentication is the gate to your application. Weak passwords, stolen credentials, and hijacked sessions are among the most common attack vectors.",
+      "This guide covers multi-factor authentication, passwordless options, session security, and defenses against credential stuffing and brute force."
+    ],
+    "sections": [
+      {
+        "heading": "Multi-Factor Authentication",
+        "paragraphs": [
+          "MFA requires two or more verification factors: something you know, have, or are. It dramatically reduces credential theft risk.",
+          "Support TOTP apps, SMS, email codes, and WebAuthn for the strongest protection."
+        ]
+      },
+      {
+        "heading": "Passwordless Authentication",
+        "paragraphs": [
+          "Passwordless removes passwords entirely, using biometrics, security keys, or device-bound credentials. WebAuthn and passkeys are leading standards.",
+          "Passwordless eliminates phishing and credential stuffing because there is no password to steal."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2 in this workflow."
+        }
+      },
+      {
+        "heading": "Session Security",
+        "paragraphs": [
+          "Sessions represent authenticated state. Use secure, HttpOnly, SameSite cookies, short lifetimes, and regeneration after privilege changes.",
+          "Invalidate sessions on logout, password change, and suspicious activity."
+        ]
+      },
+      {
+        "heading": "Defending Against Credential Stuffing",
+        "paragraphs": [
+          "Credential stuffing uses stolen username-password pairs from breaches. Rate limiting, CAPTCHA, and breach monitoring defend against it.",
+          "Force password resets when your users' credentials appear in breach databases."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Require MFA for sensitive accounts.",
+      "Offer passwordless options such as passkeys.",
+      "Secure sessions with short lifetimes and secure cookies.",
+      "Rate limit logins and monitor for credential stuffing."
+    ],
+    "faq": [
+      {
+        "q": "Is SMS MFA secure enough?",
+        "a": "SMS MFA stops many attacks but is vulnerable to SIM swapping. Use TOTP or WebAuthn for high-security accounts."
+      },
+      {
+        "q": "Are passkeys widely supported?",
+        "a": "Passkeys are supported by Apple, Google, Microsoft, and major browsers."
+      },
+      {
+        "q": "How long should sessions last?",
+        "a": "It depends on sensitivity. Banking sessions may last minutes; productivity apps can last days."
+      }
+    ],
+    "conclusion": "Authentication is your application's front door. Strengthen it with MFA, passwordless options, secure sessions, and active defenses against credential theft. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "API Security Best Practices for Modern Web Services",
+    "slug": "api-security-best-practices-web-services",
+    "keyword": "api security best practices",
+    "meta": "Secure web APIs with authentication, authorization, rate limiting, input validation, and TLS. Protect REST and GraphQL endpoints from common attacks.",
+    "tags": [
+      "API",
+      "Security",
+      "Web Development",
+      "Authentication",
+      "DevSecOps"
+    ],
+    "diagram": {
+      "title": "API security request flow",
+      "steps": [
+        "Client presents an access token",
+        "API validates the token and scopes",
+        "Request is checked against rate limits",
+        "Validated input reaches the handler"
+      ]
+    },
+    "intro": [
+      "APIs expose your application's data and logic to the world. Secure them with strong authentication, fine-grained authorization, and rigorous input validation.",
+      "This guide covers API authentication, authorization, rate limiting, input validation, TLS, and securing REST and GraphQL endpoints."
+    ],
+    "sections": [
+      {
+        "heading": "Authentication and Authorization",
+        "paragraphs": [
+          "Use OAuth 2.0 or API keys to authenticate callers. Authorize each request against the caller's roles and the resource being accessed.",
+          "Validate scopes and permissions on every endpoint, not just at the gateway."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1 in this workflow."
+        }
+      },
+      {
+        "heading": "Rate Limiting and Throttling",
+        "paragraphs": [
+          "Rate limit APIs to prevent abuse, scraping, and denial-of-service. Apply stricter limits to authentication and write endpoints.",
+          "Identify clients by API key, user ID, or IP address."
+        ]
+      },
+      {
+        "heading": "Input Validation",
+        "paragraphs": [
+          "Validate all input on the server. Treat query parameters, headers, and bodies as untrusted.",
+          "Use parameterized queries to prevent injection in database-backed APIs."
+        ]
+      },
+      {
+        "heading": "TLS and Transport Security",
+        "paragraphs": [
+          "Serve all APIs over TLS. Redirect HTTP to HTTPS and use HSTS to enforce secure connections.",
+          "Validate TLS certificates and never terminate TLS at an untrusted proxy."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Authenticate every API caller with tokens or keys.",
+      "Authorize each request against roles and resources.",
+      "Rate limit authentication and write endpoints.",
+      "Validate all input on the server."
+    ],
+    "faq": [
+      {
+        "q": "Should I use OAuth or API keys?",
+        "a": "Use OAuth 2.0 for user-delegated access. Use API keys for simple service-to-service authentication."
+      },
+      {
+        "q": "How do I version a secure API?",
+        "a": "Version in the URL path or header, and deprecate old versions with clear timelines."
+      },
+      {
+        "q": "Can I secure GraphQL like REST?",
+        "a": "Yes. Apply authentication, authorization, rate limiting, and input validation to GraphQL resolvers."
+      }
+    ],
+    "conclusion": "API security starts with authentication and ends with validation. Strong tokens, rate limits, and server-side checks keep your endpoints safe. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Web Application Firewall: Protection at the Edge",
+    "slug": "web-application-firewall-protection-edge",
+    "keyword": "web application firewall WAF",
+    "meta": "Deploy a Web Application Firewall to filter malicious traffic: OWASP rules, rate limiting, bot management, and custom rules for web apps.",
+    "tags": [
+      "WAF",
+      "Web Application Firewall",
+      "Security",
+      "Edge",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "WAF request inspection flow",
+      "steps": [
+        "Request reaches the WAF edge",
+        "WAF inspects against rules",
+        "Malicious requests are blocked or challenged",
+        "Clean requests reach the origin"
+      ]
+    },
+    "intro": [
+      "A Web Application Firewall (WAF) sits in front of your web applications and filters malicious traffic. It protects against OWASP Top 10 attacks, bots, and abuse.",
+      "This guide covers WAF deployment, rule sets, rate limiting, bot management, and tuning for false positives."
+    ],
+    "sections": [
+      {
+        "heading": "WAF Deployment Modes",
+        "paragraphs": [
+          "Deploy a WAF in front of your application as a cloud service, appliance, or cloud-native integration. It inspects every request.",
+          "Start in detection-only mode to log potential issues before blocking."
+        ]
+      },
+      {
+        "heading": "OWASP Rule Sets",
+        "paragraphs": [
+          "Use OWASP Core Rule Set rules to block SQL injection, XSS, and other common attacks. Keep rules updated as new threats emerge.",
+          "Tune rules to reduce false positives on legitimate traffic."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2 in this workflow."
+        }
+      },
+      {
+        "heading": "Rate Limiting and Bot Management",
+        "paragraphs": [
+          "Rate-limit requests by IP to stop brute force and scraping. Use bot management to distinguish good bots from attackers.",
+          "Challenge suspicious clients with CAPTCHA or JavaScript computations."
+        ]
+      },
+      {
+        "heading": "Custom Rules and Tuning",
+        "paragraphs": [
+          "Write custom rules for application-specific threats. Monitor WAF logs and adjust rules based on false positives and false negatives.",
+          "Review blocked requests regularly to fine-tune protection."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Deploy a WAF in front of every public web application.",
+      "Use OWASP rule sets to block common attacks.",
+      "Rate-limit requests and manage bots.",
+      "Tune rules based on WAF logs and traffic."
+    ],
+    "faq": [
+      {
+        "q": "Does a WAF replace secure coding?",
+        "a": "No. A WAF is a defense layer, not a substitute for fixing vulnerabilities in your code."
+      },
+      {
+        "q": "Can a WAF stop DDoS attacks?",
+        "a": "A WAF can mitigate application-layer DDoS. Network-layer DDoS needs dedicated mitigation."
+      },
+      {
+        "q": "How do I handle false positives?",
+        "a": "Run in detection mode first, then add exclusions for legitimate traffic patterns before blocking."
+      }
+    ],
+    "conclusion": "A Web Application Firewall is a critical edge defense. Filter malicious traffic, manage bots, and tune rules to protect your applications without breaking legitimate users.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Security Headers and Content Security Policy",
+    "slug": "security-headers-content-security-policy",
+    "keyword": "security headers CSP",
+    "meta": "Harden web applications with security headers: CSP, HSTS, X-Content-Type-Options, referrer policy, and permissions policy for defense in depth.",
+    "tags": [
+      "Security",
+      "Web Development",
+      "HTTP Headers",
+      "CSP",
+      "Frontend"
+    ],
+    "diagram": {
+      "title": "Security header response flow",
+      "steps": [
+        "Server sends response with headers",
+        "Browser reads and enforces headers",
+        "CSP restricts allowed resources",
+        "Headers block unsafe behaviors"
+      ]
+    },
+    "intro": [
+      "Security headers are HTTP response headers that tell browsers how to handle your content. They provide defense in depth against XSS, clickjacking, and other client-side attacks.",
+      "This guide covers Content Security Policy, HSTS, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy with practical examples. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Content Security Policy",
+        "paragraphs": [
+          "CSP restricts which resources a page can load: scripts, styles, images, and frames. Use a strict policy with nonces or hashes for inline code.",
+          "Start with report-only mode, then enforce once you are confident there are no false positives."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1 in this workflow."
+        }
+      },
+      {
+        "heading": "Strict Transport Security",
+        "paragraphs": [
+          "HSTS tells browsers to always use HTTPS for your domain. It prevents protocol downgrade attacks and cookie theft.",
+          "Include subdomains and preload your domain for maximum protection."
+        ]
+      },
+      {
+        "heading": "X-Content-Type-Options and Referrer-Policy",
+        "paragraphs": [
+          "X-Content-Type-Options: nosniff prevents MIME-type sniffing. Referrer-Policy controls how much referrer information is sent.",
+          "Set these headers on every response for consistent protection."
+        ]
+      },
+      {
+        "heading": "Permissions-Policy",
+        "paragraphs": [
+          "Permissions-Policy controls browser features such as camera, microphone, and geolocation. Disable features your site does not use.",
+          "Combine headers with other controls for layered defense."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use a strict Content Security Policy.",
+      "Enforce HTTPS with HSTS.",
+      "Set nosniff and a safe referrer policy.",
+      "Disable unused browser features with Permissions-Policy."
+    ],
+    "faq": [
+      {
+        "q": "Do security headers affect performance?",
+        "a": "No. Headers add a few bytes to responses and have negligible performance impact."
+      },
+      {
+        "q": "Can CSP break my site?",
+        "a": "Yes, if it blocks legitimate resources. Test in report-only mode before enforcing."
+      },
+      {
+        "q": "Which header is most important?",
+        "a": "CSP and HSTS provide the most meaningful protection for modern web applications."
+      }
+    ],
+    "conclusion": "Security headers are cheap, powerful defense in depth. Deploy CSP, HSTS, and related headers to harden every response your application sends. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Incident Response Playbook for Web Applications",
+    "slug": "incident-response-playbook-web-applications",
+    "keyword": "incident response web app",
+    "meta": "Build an incident response playbook: preparation, detection, containment, eradication, recovery, and postmortem for web application security incidents.",
+    "tags": [
+      "Security",
+      "Incident Response",
+      "Web Development",
+      "DevOps",
+      "Operations"
+    ],
+    "diagram": {
+      "title": "Incident response lifecycle",
+      "steps": [
+        "Prepare with playbooks and tooling",
+        "Detect and analyze the incident",
+        "Contain and eradicate the threat",
+        "Recover and run a postmortem"
+      ]
+    },
+    "intro": [
+      "Security incidents are inevitable. A well-practiced incident response playbook helps your team detect, contain, and recover from web application attacks quickly.",
+      "This guide covers preparation, detection, containment, eradication, recovery, and postmortem practices for application security incidents."
+    ],
+    "sections": [
+      {
+        "heading": "Preparation",
+        "paragraphs": [
+          "Prepare before an incident happens. Define roles, communication channels, and tooling. Maintain runbooks for common scenarios.",
+          "Conduct tabletop exercises so the team knows what to do under pressure."
+        ]
+      },
+      {
+        "heading": "Detection and Analysis",
+        "paragraphs": [
+          "Detect incidents through monitoring, alerts, and user reports. Analyze logs to determine scope and impact.",
+          "Classify severity based on data exposure, user impact, and business criticality."
+        ]
+      },
+      {
+        "heading": "Containment and Eradication",
+        "paragraphs": [
+          "Contain the incident to stop further damage. Isolate affected systems, revoke credentials, and block malicious IPs.",
+          "Eradicate the root cause: patch vulnerabilities, remove malware, and reset compromised accounts."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3 in this workflow."
+        }
+      },
+      {
+        "heading": "Recovery and Postmortem",
+        "paragraphs": [
+          "Restore systems from clean backups and verify they are secure before returning to service.",
+          "Run a blameless postmortem. Document what happened, what went well, and what to improve."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Prepare playbooks and run tabletop exercises.",
+      "Detect incidents through monitoring and logs.",
+      "Contain threats and eradicate root causes.",
+      "Recover securely and publish blameless postmortems."
+    ],
+    "faq": [
+      {
+        "q": "Who leads incident response?",
+        "a": "An incident commander coordinates the response, with technical leads handling containment and eradication."
+      },
+      {
+        "q": "When should I involve legal?",
+        "a": "Involve legal early if user data may be exposed or regulations require breach notification."
+      },
+      {
+        "q": "What is a blameless postmortem?",
+        "a": "A postmortem focused on systemic causes, not individual fault, to improve future resilience."
+      }
+    ],
+    "conclusion": "Incident response turns chaos into a disciplined process. Prepare, detect, contain, recover, and learn from every incident to become more resilient. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Supply Chain Security for Modern Applications",
+    "slug": "supply-chain-security-modern-applications",
+    "keyword": "supply chain security applications",
+    "meta": "Secure the software supply chain: dependency verification, signed releases, SBOMs, and pipeline protection against dependency confusion and typosquatting.",
+    "tags": [
+      "Security",
+      "Supply Chain",
+      "DevOps",
+      "Dependencies",
+      "CI/CD"
+    ],
+    "diagram": {
+      "title": "Supply chain security flow",
+      "steps": [
+        "Declare dependencies in a lock file",
+        "Verify dependency integrity and origin",
+        "Sign releases and artifacts",
+        "Scan and publish an SBOM"
+      ]
+    },
+    "intro": [
+      "Your application depends on code you did not write. Supply chain security protects dependencies, build systems, and releases from tampering and malicious packages.",
+      "This guide covers dependency verification, signed releases, software bills of materials, and protecting CI/CD pipelines from supply chain attacks."
+    ],
+    "sections": [
+      {
+        "heading": "Dependency Verification",
+        "paragraphs": [
+          "Use lock files to pin dependency versions. Verify checksums and signatures before installing packages.",
+          "Watch for typosquatting: malicious packages with names similar to popular ones."
+        ]
+      },
+      {
+        "heading": "Signed Releases and Artifacts",
+        "paragraphs": [
+          "Sign releases and container images so consumers can verify provenance. Use code signing certificates and transparency logs.",
+          "Protect signing keys with hardware security modules or vaults."
+        ]
+      },
+      {
+        "heading": "Software Bill of Materials",
+        "paragraphs": [
+          "An SBOM lists every component in your application. Generate SBOMs as part of your build and store them with releases.",
+          "Use SBOMs to quickly assess vulnerability impact across your portfolio."
+        ]
+      },
+      {
+        "heading": "Pipeline Protection",
+        "paragraphs": [
+          "Protect CI/CD pipelines from dependency confusion and malicious actors. Restrict write access and require code review for pipeline changes.",
+          "Scan dependencies and containers in the pipeline before publishing artifacts."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Pin dependencies with lock files and verify checksums.",
+      "Sign releases and container images.",
+      "Generate and maintain SBOMs for all applications.",
+      "Protect CI/CD pipelines from supply chain attacks."
+    ],
+    "faq": [
+      {
+        "q": "What is dependency confusion?",
+        "a": "An attacker publishes a package with the same name as an internal package to a public registry, tricking tools into downloading it."
+      },
+      {
+        "q": "Do I need an SBOM?",
+        "a": "SBOMs are increasingly required by customers and regulators. They help you respond quickly to vulnerabilities."
+      },
+      {
+        "q": "How do I protect my CI/CD pipeline?",
+        "a": "Restrict pipeline write access, require code review, and scan dependencies before publishing."
+      }
+    ],
+    "conclusion": "Supply chain security protects the code you did not write. Verify dependencies, sign releases, maintain SBOMs, and secure your build pipeline. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  },
+  {
+    "title": "Cloud Security: AWS, Azure, and Google Cloud Best Practices",
+    "slug": "cloud-security-aws-azure-google-cloud",
+    "keyword": "cloud security best practices",
+    "meta": "Secure cloud environments on AWS, Azure, and Google Cloud: IAM, encryption, network controls, and compliance for multi-cloud.",
+    "tags": [
+      "Cloud Security",
+      "AWS",
+      "Azure",
+      "GCP",
+      "DevSecOps"
+    ],
+    "diagram": {
+      "title": "Cloud security shared responsibility",
+      "steps": [
+        "Define identity and access policies",
+        "Encrypt data at rest and in transit",
+        "Configure network controls and monitoring",
+        "Audit for compliance and drift"
+      ]
+    },
+    "intro": [
+      "Cloud security follows a shared responsibility model: the provider secures the infrastructure, you secure your data and configuration.",
+      "This guide covers IAM, encryption, network controls, monitoring, and compliance for AWS, Azure, and Google Cloud."
+    ],
+    "sections": [
+      {
+        "heading": "Identity and Access Management",
+        "paragraphs": [
+          "Use least-privilege IAM policies and roles. Grant permissions only to the resources a principal needs.",
+          "Avoid long-lived access keys; use temporary credentials and role assumption."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1."
+        }
+      },
+      {
+        "heading": "Encryption and Data Protection",
+        "paragraphs": [
+          "Encrypt data at rest with customer-managed keys and in transit with TLS.",
+          "Classify data by sensitivity and apply appropriate controls to each classification."
+        ]
+      },
+      {
+        "heading": "Network Controls and Monitoring",
+        "paragraphs": [
+          "Use security groups, network ACLs, and private endpoints to limit exposure.",
+          "Centralize logs and monitor for anomalous API calls and traffic patterns."
+        ]
+      },
+      {
+        "heading": "Compliance and Drift",
+        "paragraphs": [
+          "Audit cloud configurations against CIS or PCI benchmarks. Detect and remediate drift automatically.",
+          "Run regular compliance reviews and document findings."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use least-privilege IAM policies.",
+      "Encrypt data at rest and in transit.",
+      "Limit network exposure with private endpoints.",
+      "Audit for compliance and remediate drift."
+    ],
+    "faq": [
+      {
+        "q": "What is the shared responsibility model?",
+        "a": "The cloud provider secures the infrastructure; you secure your data, configuration, and access."
+      },
+      {
+        "q": "Should I use long-lived access keys?",
+        "a": "No. Prefer temporary credentials and role assumption to reduce exposure."
+      },
+      {
+        "q": "How do I detect cloud drift?",
+        "a": "Compare actual cloud configuration to your IaC baseline and alert on differences."
+      }
+    ],
+    "conclusion": "Cloud security is a shared responsibility. Manage IAM, encrypt data, control networks, and audit continuously across AWS, Azure, and Google Cloud. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "cybersecurity",
+    "featured": false
+  }
+]

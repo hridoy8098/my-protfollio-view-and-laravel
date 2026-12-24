@@ -1,0 +1,1178 @@
+[
+  {
+    "title": "React Native New Architecture: TurboModules, Fabric, and Migration",
+    "slug": "react-native-new-architecture-turbomodules",
+    "category": "mobile-cross-platform",
+    "keyword": "react native new architecture migration",
+    "meta": "Understand React Native's New Architecture: how Fabric, TurboModules, JSI, and codegen work, plus a practical migration path for legacy apps.",
+    "tags": [
+      "React Native",
+      "New Architecture",
+      "TurboModules",
+      "Fabric",
+      "Mobile Performance"
+    ],
+    "featured": true,
+    "diagram": {
+      "title": "React Native New Architecture migration path",
+      "steps": [
+        "Audit dependencies and native modules for New Architecture support",
+        "Define typed specs and let codegen produce the native glue",
+        "Enable Fabric and bridgeless mode on a migration branch",
+        "Fix interop warnings and test native screens on real devices",
+        "Roll out gradually with crash monitoring and a rollback build"
+      ],
+      "alt": "Diagram of a React Native migration moving from dependency audit and codegen to Fabric enablement, device testing, and staged rollout"
+    },
+    "intro": [
+      "React Native's original bridge was a clever compromise: JavaScript and native code exchanged batched, asynchronous messages. It made cross-platform apps possible, but it also put a queue between every interaction and the platform. The New Architecture replaces that queue with JavaScript Interface bindings, a C++ renderer called Fabric, and lazily loaded TurboModules. Recent React Native releases run only on it, so migration is now a normal maintenance task rather than an experiment.",
+      "The change is not a single switch. Native libraries must expose typed specs, legacy view managers pass through an interop layer, and startup behavior shifts because TurboModules load on demand. This guide explains the moving parts, shows what a module spec looks like, and lays out a migration sequence that keeps a shipping app stable while the foundation changes underneath it."
+    ],
+    "sections": [
+      {
+        "heading": "Why the Bridge Had to Go",
+        "paragraphs": [
+          "The old bridge serialized every call into JSON, sent it across an asynchronous queue, and returned later. That design kept the threads isolated, but it made synchronous work impossible and added latency to gestures, layout, and native module calls. Heavy payloads could stall the queue, and layout depended on a shadow tree that JavaScript could not read directly.",
+          "JSI removes the serialization layer. It exposes C++ host objects directly to the JavaScript runtime, so a function call can cross into native code without a JSON round trip. Fabric uses that capability to build a C++ shadow tree and mount views with synchronous layout reads. TurboModules use it to load native modules lazily through typed bindings."
+        ],
+        "bullets": [
+          "JSI gives JavaScript direct references to native host objects.",
+          "Fabric renders through a C++ shadow tree shared by both platforms.",
+          "TurboModules load on demand instead of during startup.",
+          "Codegen turns TypeScript specs into native interface code."
+        ],
+        "callout": {
+          "title": "The only architecture now",
+          "text": "The New Architecture is the only architecture in current React Native releases. The legacy path is gone, so migration is no longer optional."
+        }
+      },
+      {
+        "heading": "Fabric, TurboModules, and Codegen in Practice",
+        "paragraphs": [
+          "Codegen is the contract between JavaScript and native. You write a TypeScript spec that extends TurboModule, name it NativeSomething.ts, and declare a codegenConfig block in package.json. The build reads that spec and generates the C++ and platform glue. At runtime you resolve the module with TurboModuleRegistry.getEnforcing, which fails loudly if the native side is missing.",
+          "Fabric works the same way for components. A Fabric component spec describes props and events, codegen produces the interface, and your native view implements it. Most apps do not write these specs by hand because libraries ship them. The important part is knowing which dependencies have adopted the architecture and which still rely on interop."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import type { TurboModule } from 'react-native';\nimport { TurboModuleRegistry } from 'react-native';\n\nexport interface Spec extends TurboModule {\n  multiply(a: number, b: number): number;\n  readToken(): Promise<string>;\n}\n\nexport default TurboModuleRegistry.getEnforcing<Spec>('NativeMath');"
+        },
+        "callout": {
+          "title": "Interop is a bridge, not a destination",
+          "text": "Legacy native modules and view managers can run through the interop layer, but they keep bridge-era behavior and may log warnings. Treat interop as a temporary path."
+        }
+      },
+      {
+        "heading": "Migrating a Legacy App Without a Big Bang",
+        "paragraphs": [
+          "Start on a branch and upgrade React Native in small steps, reading the release notes for each minor version. Run the dependency audit before upgrading: every native library needs a version that supports the New Architecture, and abandoned packages need a replacement or a local patch. JavaScript-only libraries are usually unaffected.",
+          "Then enable the architecture in a debug build and work through the failures. On versions that still support both architectures, the Android switch is newArchEnabled=true and iOS picks it up through CocoaPods after a pod install. From React Native 0.82 onward the legacy path is gone, so treat 0.81 as the last migration rehearsal."
+        ],
+        "bullets": [
+          "Inventory native dependencies and confirm New Architecture support.",
+          "Upgrade React Native and its community CLI templates first.",
+          "Enable the architecture on a branch and fix codegen errors.",
+          "Exercise camera, maps, payments, push, and file access on real devices.",
+          "Ship to internal testers before a staged production rollout."
+        ],
+        "ordered": true
+      },
+      {
+        "heading": "Testing, Performance, and Rollout",
+        "paragraphs": [
+          "Test on a mid-range Android phone, not only a flagship simulator. Measure cold start, first screen render, list scrolling, and memory before and after the migration. Fabric often improves mounting and layout, but gains depend on the app; a screen dominated by a heavy native SDK will not change much. Watch for modules that now initialize earlier or later than before.",
+          "Add crash and performance monitoring keyed by release, and keep a rollback build ready. After the first release, remove interop shims where possible and delete dead bridge APIs. Document the codegen workflow so the next native module starts with a spec instead of a legacy bridge header."
+        ],
+        "bullets": [
+          "Compare release builds on the same device and network.",
+          "Profile startup with Hermes tracing and native timestamps.",
+          "Test deep links, permissions, and background tasks after migration.",
+          "Keep interop warnings visible in CI logs."
+        ],
+        "callout": {
+          "title": "Rollback is a feature",
+          "text": "Ship behind a staged rollout with a tested rollback path. Architecture migrations fail in native edge cases, not in the happy path."
+        }
+      }
+    ],
+    "takeaways": [
+      "The New Architecture replaces the async bridge with JSI, Fabric, and lazily loaded TurboModules.",
+      "Codegen turns typed specs into native glue, so dependency support is the real migration gate.",
+      "Enable the architecture on a branch, test real devices, and treat interop as temporary.",
+      "Measure startup and native screens before and after; gains vary by app and dependency mix."
+    ],
+    "faq": [
+      {
+        "q": "Do I need to rewrite my JavaScript screens?",
+        "a": "No. Most JavaScript and React code runs unchanged. The work is concentrated in native modules, view managers, build configuration, and libraries that still depend on bridge APIs. Apps without custom native code often migrate by upgrading dependencies and enabling the architecture."
+      },
+      {
+        "q": "What happens to libraries that have not migrated?",
+        "a": "They can run through the interop layer, which adapts legacy modules and view managers to the new runtime. Interop keeps the app working but preserves bridge semantics and may produce warnings. Ask maintainers for a timeline and budget a replacement for packages that are clearly abandoned."
+      },
+      {
+        "q": "Is Hermes required for the New Architecture?",
+        "a": "No, the architecture is not tied to a single JavaScript engine, although Hermes is the default engine in React Native and the best-tested path. If you use a custom engine, verify JSI integration and codegen output carefully before shipping."
+      }
+    ],
+    "conclusion": "The New Architecture is less a feature launch than a foundation swap. JSI, Fabric, and TurboModules remove the old queue while demanding typed contracts and disciplined dependency management. Audit early, migrate on a branch, test the native edges, and measure real devices. Teams that treat the migration as routine maintenance will get the performance and stability benefits without a risky rewrite."
+  },
+  {
+    "title": "Expo Router: File-Based Navigation and Deep Linking",
+    "slug": "expo-router-file-based-routing",
+    "category": "mobile-cross-platform",
+    "keyword": "expo router deep linking",
+    "meta": "Learn how Expo Router maps files to routes, handles typed navigation, and turns deep links into predictable screens with layouts and guards.",
+    "tags": [
+      "Expo",
+      "React Native",
+      "Expo Router",
+      "Deep Linking",
+      "Navigation"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Expo Router deep link to screen flow",
+      "steps": [
+        "Receive a custom scheme or verified universal link",
+        "Match the URL path against files in the app directory",
+        "Load the nearest layout and check authentication state",
+        "Parse route parameters and validate the requested resource",
+        "Render the screen or a recovery route for invalid links"
+      ],
+      "alt": "Diagram showing an Expo Router deep link being matched to a file route, wrapped by a layout, validated, and rendered"
+    },
+    "intro": [
+      "Expo Router turns the file system into the navigation graph. A file at app/profile/[id].tsx becomes a screen with a typed parameter, a folder with parentheses becomes a route group, and a _layout.tsx file wraps everything below it. The router builds on React Navigation, so the underlying primitives are familiar, but the structure lives in files instead of a central navigator configuration.",
+      "That structure also makes deep linking easier to reason about. Every route has a URL, whether it arrives from a custom scheme, a universal link, or the browser. The hard part is not generating links; it is handling authentication, missing parameters, and cold starts without dropping users on the wrong screen. This guide covers both the file conventions and the production details that make links reliable."
+    ],
+    "sections": [
+      {
+        "heading": "How Files Become Routes",
+        "paragraphs": [
+          "The app directory is the route table. index.tsx maps to the root URL, about.tsx maps to /about, and profile/[id].tsx maps to /profile/123 with id available as a parameter. Folders create path segments, and a layout file wraps its siblings and children. Special files such as +not-found.tsx and +html.tsx handle edge cases.",
+          "Groups in parentheses organize files without adding a URL segment. A (tabs) folder can hold a tab layout while the routes inside still resolve at the root. This is how apps keep a clean URL space while separating authenticated areas, onboarding flows, or modal stacks. Route names are case-sensitive in practice, so consistency matters."
+        ],
+        "bullets": [
+          "index.tsx is the default route for its folder.",
+          "[id].tsx captures a dynamic segment.",
+          "(group) organizes routes without changing the URL.",
+          "_layout.tsx defines shared chrome and guards."
+        ],
+        "callout": {
+          "title": "One source of truth",
+          "text": "If a screen is not in the app directory, it is not a route. That constraint removes most of the drift between navigation configuration and screens."
+        }
+      },
+      {
+        "heading": "Layouts, Tabs, and Route Guards",
+        "paragraphs": [
+          "Layouts are where navigation policy lives. A root layout can mount a Stack, set global screen options, and wrap the app in providers. Nested layouts add tabs, drawers, or modal stacks. Because layouts render around their children, a guard placed in a layout protects every route below it without repeating checks in each screen.",
+          "Authentication guards need care. Redirecting during the first render can flash the wrong screen or loop. Read the session from a provider, wait for hydration, then render either the protected stack or a redirect. Keep the requested path so users return to the page they wanted after signing in."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import { Stack } from 'expo-router';\n\nexport default function RootLayout() {\n  return (\n    <Stack screenOptions={{ headerShown: false }}>\n      <Stack.Screen name=\"(tabs)\" />\n      <Stack.Screen name=\"profile/[id]\" options={{ title: 'Profile' }} />\n      <Stack.Screen name=\"+not-found\" />\n    </Stack>\n  );\n}"
+        },
+        "callout": {
+          "title": "Guard after hydration",
+          "text": "Do not redirect before the session store has loaded. A brief loading state is better than a navigation loop that users cannot escape."
+        }
+      },
+      {
+        "heading": "Deep Links, Parameters, and Universal Links",
+        "paragraphs": [
+          "Expo Router matches incoming URLs to files automatically. A link to myapp://profile/42 resolves to profile/[id].tsx with id set to 42. You can build links with the Link component or the router API, and typed routes catch misspelled paths during type checking when the experiment is enabled. Use useLocalSearchParams to read values inside the screen.",
+          "For production, custom schemes are not enough. Universal links on iOS and App Links on Android require associated domains, verification files, and a fallback web page. Configure the scheme and associated domains in app config, host the Apple App Site Association file and Android assetlinks.json, then test cold starts, warm starts, and links opened from browsers and messaging apps."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import { Text } from 'react-native';\nimport { Link, useLocalSearchParams } from 'expo-router';\n\nexport default function Profile() {\n  const { id } = useLocalSearchParams<{ id: string }>();\n  return (\n    <>\n      <Text>Profile {id}</Text>\n      <Link href={{ pathname: '/settings', params: { from: 'profile' } }}>\n        Settings\n      </Link>\n    </>\n  );\n}"
+        },
+        "bullets": [
+          "Register a scheme for development and fallback links.",
+          "Verify universal link files over HTTPS, not a local server.",
+          "Treat every route parameter as untrusted input.",
+          "Test links when the app is terminated, backgrounded, and already open."
+        ]
+      },
+      {
+        "heading": "Shipping and Debugging Navigation",
+        "paragraphs": [
+          "Deep links fail in boring ways: a missing trailing slash, a stale verification file, a redirect that strips query parameters, or a route that assumes a logged-in user. Add a small link test matrix to your release checklist, and log the incoming URL before the router handles it. Keep a catch-all route that renders a useful recovery screen.",
+          "For web, Expo Router supports static rendering, so the same routes can produce shareable pages. Confirm that server and client render the same state, and avoid browser-only APIs during the first render. On native, test with a development build rather than a simulator-only shortcut, because schemes and associated domains behave differently."
+        ],
+        "bullets": [
+          "Log the raw URL and the resolved route in development.",
+          "Handle unknown IDs with a not-found state, not a crash.",
+          "Keep authentication tokens out of URLs and referrer headers.",
+          "Retest links on a physical device after every config change."
+        ],
+        "callout": {
+          "title": "Links are an API",
+          "text": "Document every public deep link like an API endpoint. Renaming a route can break campaigns, emails, and partner integrations you do not control."
+        }
+      }
+    ],
+    "takeaways": [
+      "Expo Router derives routes, layouts, and URLs from files in the app directory.",
+      "Layouts centralize navigation chrome and authentication guards.",
+      "Deep links need verified domains, parameter validation, and cold-start testing.",
+      "Typed routes and a link test matrix catch most navigation regressions."
+    ],
+    "faq": [
+      {
+        "q": "Is Expo Router a replacement for React Navigation?",
+        "a": "It is built on top of React Navigation and exposes the same navigators through file-based routes. You still use stacks, tabs, and drawers, but configuration moves into layout files. You can drop down to React Navigation APIs when a screen needs custom behavior."
+      },
+      {
+        "q": "Can I use deep links without publishing to the stores?",
+        "a": "Custom schemes work in development builds and installed apps without store review. Universal links and App Links require HTTPS verification files and domain configuration, so they need a real domain. Test schemes first, then add verified links before launch."
+      },
+      {
+        "q": "How do I protect routes behind authentication?",
+        "a": "Read the session in a layout, wait for it to hydrate, and render a redirect when the user is not signed in. Keep the requested path so you can return after login. Avoid per-screen checks that drift, and never rely on a hidden tab as security."
+      }
+    ],
+    "conclusion": "Expo Router rewards teams that treat navigation as structure rather than configuration. Files define routes, layouts define policy, and URLs become a supported interface. Get the authentication boundary right, verify your domains, and test links from a cold start. The result is navigation that is easier to read, easier to test, and much harder to break."
+  },
+  {
+    "title": "React Native Performance: Hermes, JSI, and Startup Optimization",
+    "slug": "react-native-performance-hermes-jsi",
+    "category": "mobile-cross-platform",
+    "keyword": "react native performance optimization",
+    "meta": "Profile and improve React Native performance with Hermes, JSI, startup budgeting, list virtualization, and release-build measurement.",
+    "tags": [
+      "React Native",
+      "Hermes",
+      "JSI",
+      "Performance",
+      "Mobile"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "React Native performance investigation loop",
+      "steps": [
+        "Reproduce the slow interaction on a physical device",
+        "Capture a release-build trace with Hermes and native tools",
+        "Identify whether the JS, UI, or raster thread is late",
+        "Remove or defer the work causing the missed frame",
+        "Re-measure and keep the change only if it is repeatable"
+      ],
+      "alt": "Diagram of a React Native performance loop moving from device reproduction to tracing, thread analysis, optimization, and re-measurement"
+    },
+    "intro": [
+      "React Native performance work usually starts with a vague complaint: the app feels slow. The useful response is not to add memo calls everywhere, but to find out which thread is late and when. A cold start, a scroll, a navigation transition, and a network response all fail differently. Measuring release builds on real devices turns the complaint into a target.",
+      "This guide focuses on the pieces that matter most in modern React Native: the Hermes engine, JSI native calls, startup work, and list rendering. It avoids micro-optimizations that look good in a benchmark but disappear in a real app. Every recommendation here should be verified with a trace before and after."
+    ],
+    "sections": [
+      {
+        "heading": "Measure Release Builds Before You Optimize",
+        "paragraphs": [
+          "Development builds are for debugging, not for performance conclusions. They include development checks, remote debugging hooks, and unminified bundles that change timing. Profile a release build on a mid-range physical device, ideally the slowest device your users actually have. Use the same network conditions and account state for each run.",
+          "Hermes ships a sampling profiler, and React Native exposes commands to capture and open the profile. Native traces show when the process starts, when the first frame is submitted, and where the main thread blocks. Combine both views: JavaScript time explains React work, while native time explains module initialization, disk access, and view mounting."
+        ],
+        "bullets": [
+          "Record cold start, warm start, and a representative navigation flow.",
+          "Test on Android and iOS because their startup paths differ.",
+          "Keep a baseline build so comparisons are honest.",
+          "Profile with realistic data sizes, not an empty list."
+        ],
+        "callout": {
+          "title": "One change at a time",
+          "text": "Performance work compounds noise. Change one thing, rerun the same trace, and keep the result only if the improvement is repeatable."
+        }
+      },
+      {
+        "heading": "Hermes and JSI: What They Change",
+        "paragraphs": [
+          "Hermes is the default JavaScript engine in React Native. It compiles JavaScript to bytecode ahead of time, prioritizes fast startup and predictable memory use, and does not rely on a just-in-time compiler. That trade favors mobile workloads, where short bursts and cold starts matter more than long-running compute. It also means CPU-heavy JavaScript still needs to move off the JS thread.",
+          "JSI lets JavaScript call native functions directly through C++ host objects. It removes bridge serialization, but it does not make slow native code fast. A synchronous JSI call blocks the JavaScript thread just like any other synchronous function. Use JSI for small, predictable operations, and keep file access, database queries, and image processing asynchronous."
+        ],
+        "callout": {
+          "title": "Serialization is not the only cost",
+          "text": "Removing the bridge does not remove the work. A JSI call that parses a large JSON payload or scans a database will still block the thread that called it."
+        }
+      },
+      {
+        "heading": "Startup: Winning the First Second",
+        "paragraphs": [
+          "Cold start includes native process creation, React Native initialization, bundle load, the first render, and any data fetched before the screen is useful. Reduce the JavaScript that must execute before the first frame. Inline requires can defer module initialization, and feature code behind a lazy import does not need to run at launch. Keep the entry file boring.",
+          "Native modules are another cost. TurboModules load lazily, but a module still initializes when first used, so a screen that touches maps, camera, and analytics at mount pays for all three. Defer non-critical SDKs until after interactions, and avoid synchronous storage reads on the startup path. A splash screen should hide preparation, not extend it."
+        ],
+        "bullets": [
+          "Ship a release bundle and enable inline requires.",
+          "Lazy-load screens that are not on the first route.",
+          "Defer analytics, ads, and chat SDKs until after first paint.",
+          "Cache the session and preferences instead of blocking on disk."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import { lazy, Suspense } from 'react';\n\nconst Reports = lazy(() => import('./screens/Reports'));\n\nexport function ReportsRoute() {\n  return (\n    <Suspense fallback={<Loading />}>\n      <Reports />\n    </Suspense>\n  );\n}"
+        }
+      },
+      {
+        "heading": "Smooth Lists and Interactions",
+        "paragraphs": [
+          "Lists dominate many React Native screens. FlatList only renders a window of items, but it still does work per item and per scroll event. Provide stable keys, memoize row components, and pass a getItemLayout when rows have a fixed height. Avoid creating new callbacks and style objects inside render, and keep row components small.",
+          "For expensive derived values, use useDeferredValue or startTransition so typing remains responsive. For gesture-driven animation, run the animation on the UI thread with a worklet-based library rather than sending updates through JavaScript on every frame. Then verify with the performance monitor: dropped frames show up as a rising UI thread or JS thread, depending on the cause."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import { useCallback } from 'react';\nimport { FlatList } from 'react-native';\n\nconst renderItem = useCallback(\n  ({ item }: { item: Row }) => <RowItem item={item} />,\n  [],\n);\n\n<FlatList\n  data={rows}\n  keyExtractor={(item) => item.id}\n  renderItem={renderItem}\n  getItemLayout={(_, index) => ({ length: 72, offset: 72 * index, index })}\n  windowSize={7}\n  initialNumToRender={10}\n/>"
+        },
+        "bullets": [
+          "Measure scroll performance with the JS and UI frame monitors.",
+          "Memoize rows and keep props primitive where possible.",
+          "Avoid heavy image decoding on the scroll thread.",
+          "Prefetch the next screen after interactions finish."
+        ],
+        "callout": {
+          "title": "Optimize the frame, not the average",
+          "text": "A smooth average hides jank. Look at the worst frames during the exact interaction users complain about."
+        }
+      }
+    ],
+    "takeaways": [
+      "Profile release builds on real devices because development builds distort performance.",
+      "Hermes improves startup and memory, but heavy computation still belongs off the JS thread.",
+      "JSI removes serialization overhead, not the cost of slow native work.",
+      "Startup and list performance improve when you remove work, not just memoize it."
+    ],
+    "faq": [
+      {
+        "q": "Is Hermes always faster than JavaScriptCore?",
+        "a": "Not in every microbenchmark. Hermes is optimized for startup, memory, and mobile workloads, while a JIT engine can win on long-running compute. React Native defaults to Hermes because cold start and predictable memory matter more for most apps. Measure your own workload."
+      },
+      {
+        "q": "Why does my app feel fast in development but slow in release?",
+        "a": "The opposite is more common, but either direction can happen. Development builds add checks and debugging hooks, while release builds minify and use Hermes bytecode. Differences in device, network, and cached data often explain the gap. Always compare like-for-like release builds."
+      },
+      {
+        "q": "Do I need JSI to write a fast native module?",
+        "a": "No. An asynchronous native module can be perfectly fast if the work is efficient and the payload is small. JSI helps when you need synchronous access or low-overhead calls. It will not rescue a slow database query or a blocking file read."
+      }
+    ],
+    "conclusion": "React Native performance is a measurement discipline, not a checklist. Start with a release build, find the thread that misses its deadline, and remove the work causing it. Hermes and JSI provide a strong foundation, but startup budgets and list discipline do the visible work. Keep traces from every release so regressions are caught before users report them."
+  },
+  {
+    "title": "Flutter Impeller: Rendering Performance on iOS and Android",
+    "slug": "flutter-impeller-performance",
+    "category": "mobile-cross-platform",
+    "keyword": "flutter impeller performance",
+    "meta": "How Flutter's Impeller renderer works on iOS and Android, why shader compilation jank disappears, and how to profile real frame times.",
+    "tags": [
+      "Flutter",
+      "Impeller",
+      "Rendering",
+      "Mobile Performance",
+      "Dart"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Flutter frame pipeline with Impeller",
+      "steps": [
+        "Build widgets and commit the layer tree on the UI thread",
+        "Tessellate geometry and record render passes",
+        "Submit Metal or Vulkan command buffers on the raster thread",
+        "Present the frame and check UI and raster timings",
+        "Reduce blur, overdraw, or layer count when frames are late"
+      ],
+      "alt": "Diagram of a Flutter frame moving from widget build and layer tree to Impeller tessellation, GPU submission, presentation, and profiling"
+    },
+    "intro": [
+      "Flutter's rendering story changed when Impeller became the only supported renderer on iOS and, in recent releases, the default path on supported Android devices. The old Skia pipeline compiled shaders while the app was running, which could produce a visible hitch the first time a new effect appeared. Impeller moves that work into the build, trading runtime surprises for predictable frame times.",
+      "Predictable does not mean free. Impeller still has a GPU budget, and blur, shadows, opacity, and overdraw can exhaust it. This guide explains what Impeller changes, how to profile frames in profile mode, and when a temporary renderer fallback is a diagnostic tool rather than a fix."
+    ],
+    "sections": [
+      {
+        "heading": "What Impeller Replaces",
+        "paragraphs": [
+          "Skia is a general-purpose 2D renderer that has served Flutter well. Its runtime shader compilation is the source of the classic first-run jank: a new visual effect triggers shader work on the raster thread, and a frame arrives late. Flutter mitigated this with SkSL warmup, but warmup is a workaround, not a guarantee.",
+          "Impeller precompiles shaders at build time and uses modern graphics APIs: Metal on iOS and Vulkan on Android, with an OpenGL ES fallback on devices that lack Vulkan. It also tessellates geometry on the CPU and manages render passes more explicitly. The result is steadier frame pacing, especially during the first encounter with a complex screen."
+        ],
+        "bullets": [
+          "Shaders are compiled during the build, not on first use.",
+          "Metal is used on iOS and Vulkan on supported Android devices.",
+          "Older Android hardware may fall back to OpenGL ES.",
+          "Frame pacing becomes more predictable, but GPU cost remains."
+        ],
+        "callout": {
+          "title": "Default, with caveats",
+          "text": "Impeller is the only supported renderer on iOS and the default on Android API 29 and above in current Flutter releases. Older Android devices fall back to OpenGL."
+        }
+      },
+      {
+        "heading": "How the Rendering Pipeline Works",
+        "paragraphs": [
+          "A Flutter frame starts on the UI thread, where widgets build and layout and paint produce a layer tree. The raster thread then turns that tree into GPU commands. Impeller takes the layer tree, tessellates paths and shapes, and records render passes that map cleanly to Metal or Vulkan command buffers. Fewer runtime decisions mean fewer stalls.",
+          "This design does not eliminate expensive effects. A large blur still samples many pixels, a stack of translucent layers still blends, and an oversized image still consumes bandwidth. Impeller makes the cost more consistent and easier to reason about. When a frame is slow, the cause is usually the amount of work, not a missing shader."
+        ],
+        "bullets": [
+          "The UI thread builds, lays out, and paints widgets.",
+          "The raster thread converts layers into GPU work.",
+          "Impeller batches and tessellates before submitting commands.",
+          "Overdraw and blur cost GPU time on any renderer."
+        ],
+        "callout": {
+          "title": "Profile the raster thread",
+          "text": "If the UI thread is idle but frames still drop, the bottleneck is rasterization. Look at blurs, shadows, clipping, and large images before changing widget code."
+        }
+      },
+      {
+        "heading": "Profiling Frames in Profile Mode",
+        "paragraphs": [
+          "Run performance tests with flutter run --profile on a physical device. Profile mode keeps the AOT compiler and removes most debugging overhead, so timings resemble a release build. Open DevTools and record the performance timeline while you reproduce the exact interaction. The frame chart separates UI work from raster work, which points to the right fix.",
+          "Inspect the slowest frames, not the average. A single 40 ms frame during a transition is what users notice. Look for expensive builds, unnecessary rebuilds, saveLayer calls from opacity or clipping, and images decoded at full resolution. Wrap frequently repainting subtrees in RepaintBoundary only when the trace shows they are isolated and costly."
+        ],
+        "bullets": [
+          "Use profile mode on a physical device.",
+          "Record the exact interaction users complain about.",
+          "Compare UI and raster thread time per frame.",
+          "Fix the slowest frames first."
+        ]
+      },
+      {
+        "heading": "Platform Configuration and Fallback",
+        "paragraphs": [
+          "Most apps should not need renderer configuration. On Android you can still disable Impeller for a debugging build with a manifest flag or the --no-enable-impeller run flag, which helps isolate a driver-specific rendering bug. On iOS, Impeller is the only supported renderer in current Flutter releases, so there is no Skia fallback to compare against.",
+          "Test low-end Android devices separately. Vulkan driver quality varies, and a device that reports support may still render poorly. Keep an eye on startup time, memory, and the first navigation through image-heavy screens. If you ship a temporary fallback, document why and track the devices affected so it does not become permanent technical debt."
+        ],
+        "code": {
+          "language": "xml",
+          "code": "<application\n    android:label=\"My App\"\n    android:name=\"${applicationName}\">\n    <meta-data\n        android:name=\"io.flutter.embedding.android.EnableImpeller\"\n        android:value=\"false\" />\n</application>"
+        },
+        "bullets": [
+          "Compare Impeller with the fallback on Android only.",
+          "Check Vulkan driver behavior on low-end hardware.",
+          "Remove diagnostic flags before release.",
+          "Track frame timings after OS and Flutter upgrades."
+        ],
+        "callout": {
+          "title": "Renderer flags are diagnostics",
+          "text": "Disabling Impeller can help identify a driver or rendering bug, but it is not a long-term performance strategy."
+        }
+      }
+    ],
+    "takeaways": [
+      "Impeller precompiles shaders and uses Metal or Vulkan for steadier frame pacing.",
+      "It reduces first-use jank but does not make blur, shadows, or overdraw cheap.",
+      "Profile mode and the DevTools timeline show whether UI or raster work is late.",
+      "Renderer fallback flags are for diagnosis, not permanent configuration."
+    ],
+    "faq": [
+      {
+        "q": "Is Impeller faster than Skia in every app?",
+        "a": "No. Impeller mainly improves consistency by removing runtime shader compilation. Apps with simple visuals may see little difference, and some effects can be slower on specific GPUs. Measure your own screens in profile mode rather than relying on a general claim."
+      },
+      {
+        "q": "How can I tell which renderer Flutter is using?",
+        "a": "Flutter logs the rendering backend during startup in verbose logs. On Android you can also check whether the process initialized Vulkan or OpenGL ES. The exact log line varies by release, so confirm against the Flutter documentation for your version."
+      },
+      {
+        "q": "Should I disable Impeller if I see visual artifacts?",
+        "a": "On Android, use the flag temporarily to confirm that the renderer is involved, then file a reproducible bug with device and driver details. On iOS there is no Skia fallback in current Flutter releases, so report the artifact instead of disabling the renderer."
+      }
+    ],
+    "conclusion": "Impeller is a meaningful improvement because it removes a class of unpredictable jank, not because it makes every frame free. Treat frame time as a budget shared by layout, painting, and rasterization. Profile real devices, simplify expensive effects, and use renderer flags only to isolate problems. That approach keeps Flutter apps smooth across the hardware users actually carry."
+  },
+  {
+    "title": "Flutter State Management: Riverpod vs Bloc",
+    "slug": "flutter-state-management-riverpod-bloc",
+    "category": "mobile-cross-platform",
+    "keyword": "flutter riverpod vs bloc",
+    "meta": "Compare Riverpod and Bloc for Flutter state management: architecture, testability, boilerplate, learning curve, and when each fits.",
+    "tags": [
+      "Flutter",
+      "Riverpod",
+      "Bloc",
+      "State Management",
+      "Dart"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Choosing a Flutter state management model",
+      "steps": [
+        "Map the feature's state, events, and derived values",
+        "Prototype the flow in Riverpod and in Bloc",
+        "Compare test ergonomics, file count, and review clarity",
+        "Check onboarding cost and debugging support",
+        "Standardize one pattern and document the boundary"
+      ],
+      "alt": "Diagram comparing a Flutter feature prototyped with Riverpod providers and Bloc events before standardizing on one pattern"
+    },
+    "intro": [
+      "State management debates in Flutter often sound religious, but the practical question is narrower: how does a team want to express change? Riverpod describes state as a graph of providers, with derived values and dependencies resolved by the container. Bloc describes change as events that produce states, with an explicit stream between them. Both scale; they optimize for different kinds of clarity.",
+      "This comparison focuses on the decisions that affect a real codebase: where business logic lives, how screens subscribe, how tests are written, and how much ceremony the team will tolerate. It also covers migration risk and the cases where either choice becomes awkward."
+    ],
+    "sections": [
+      {
+        "heading": "Two Mental Models for the Same Problem",
+        "paragraphs": [
+          "Riverpod is a dependency injection and state composition library. A provider exposes a value, another provider can watch it, and widgets rebuild only for the pieces they read. Providers are global but not tied to a widget tree, which makes overrides in tests and scopes straightforward.",
+          "Bloc is an event-driven state machine. A widget sends an event to a Bloc, the Bloc handles it, and it emits a new immutable state. Cubit is the lighter variant that exposes methods and emits states directly. The stream boundary makes transitions explicit, which is valuable when a workflow has many steps and auditability matters."
+        ],
+        "bullets": [
+          "Riverpod composes values and dependencies.",
+          "Bloc models events, transitions, and emitted states.",
+          "Cubit keeps the stream but removes event classes.",
+          "Both support immutable state and testable logic."
+        ]
+      },
+      {
+        "heading": "Riverpod in Practice",
+        "paragraphs": [
+          "A modern Riverpod setup uses Notifier or AsyncNotifier classes with generated providers. The class owns state and exposes methods that replace it. Widgets call ref.watch for rendering and ref.listen for side effects. autoDispose keeps short-lived screens from retaining state, and family creates a provider per parameter, such as a user ID.",
+          "Riverpod's strengths show up in derived state. A filtered list, a cart total, and a permission check can each be providers that watch their inputs. When an input changes, only the dependents recompute. The trade is that provider graphs can become difficult to read if names are vague, and code generation adds a build step."
+        ],
+        "code": {
+          "language": "dart",
+          "code": "import 'package:riverpod_annotation/riverpod_annotation.dart';\n\npart 'cart.g.dart';\n\n@riverpod\nclass Cart extends _$Cart {\n  @override\n  List<Item> build() => [];\n\n  void add(Item item) => state = [...state, item];\n}"
+        },
+        "callout": {
+          "title": "Watch, do not read",
+          "text": "ref.read is for callbacks and one-off actions. Using it inside build breaks the dependency graph and produces screens that do not rebuild when state changes."
+        }
+      },
+      {
+        "heading": "Bloc in Practice",
+        "paragraphs": [
+          "A Bloc declares events and states, then registers handlers with on<Event>. Each handler can be asynchronous, emit multiple states, and use transformers to debounce or restart work. Widgets provide the Bloc with BlocProvider and rebuild with BlocBuilder or BlocSelector. Side effects belong in BlocListener, not in the builder.",
+          "The ceremony is real: event classes, state classes, and copyWith methods. In exchange, the sequence of transitions is visible in code and in the Bloc observer. Teams that need consistent patterns across many feature squads often value that predictability more than the extra files."
+        ],
+        "code": {
+          "language": "dart",
+          "code": "import 'package:flutter_bloc/flutter_bloc.dart';\n\nclass CartBloc extends Bloc<CartEvent, CartState> {\n  CartBloc() : super(const CartState()) {\n    on<AddItem>((event, emit) {\n      emit(state.copyWith(items: [...state.items, event.item]));\n    });\n  }\n}"
+        },
+        "callout": {
+          "title": "Events are contracts",
+          "text": "Name events after user intent, not widget callbacks. AddToCart survives a UI redesign; onButtonTapped does not."
+        }
+      },
+      {
+        "heading": "Choosing for a Real Team",
+        "paragraphs": [
+          "Choose based on the shape of the domain and the team's habits. Riverpod fits apps with lots of derived state, asynchronous data, and dependency injection needs. Bloc fits workflows with explicit transitions, multiple stakeholders, and a testing culture built around event sequences. A small app can use either with little difference.",
+          "Consider the whole lifecycle: onboarding, lint rules, debugging tools, code generation, and migration. Standardize folder structure and naming either way. Mixing both libraries in one app is possible but usually creates two vocabularies for the same concept, which slows reviews and confuses new hires."
+        ],
+        "bullets": [
+          "Pick Riverpod for composition and fine-grained rebuilds.",
+          "Pick Bloc for explicit event-driven workflows.",
+          "Write a vertical slice before committing the team.",
+          "Document the pattern so reviews have a reference."
+        ],
+        "callout": {
+          "title": "Optimize for deletion",
+          "text": "The best state layer is the one a new developer can remove a feature from without tracing a web of hidden listeners."
+        }
+      }
+    ],
+    "takeaways": [
+      "Riverpod composes state through providers; Bloc models events and emitted states.",
+      "Riverpod reduces boilerplate for derived and asynchronous state.",
+      "Bloc's explicit transitions help complex workflows and auditability.",
+      "Choose by domain shape and team habits, then standardize the pattern."
+    ],
+    "faq": [
+      {
+        "q": "Is Riverpod replacing Provider?",
+        "a": "Provider is still maintained, but Riverpod was designed to address its limitations around compile safety, global access, and testing. New projects often start with Riverpod. Existing Provider code does not need an urgent rewrite unless the team is already changing its state architecture."
+      },
+      {
+        "q": "Can I use Riverpod and Bloc together?",
+        "a": "Yes, technically. Some teams use Bloc for complex feature flows and Riverpod for dependency injection. The risk is two overlapping vocabularies. If you combine them, define a clear boundary and make sure every developer knows which tool owns which kind of state."
+      },
+      {
+        "q": "Which is better for large Flutter apps?",
+        "a": "Both scale if features are modular and state ownership is clear. Riverpod favors composable derived state and fewer files; Bloc favors explicit transitions and uniform structure. Large teams should prototype one real feature in each and judge review speed, test ergonomics, and onboarding."
+      }
+    ],
+    "conclusion": "Riverpod and Bloc are both mature answers to Flutter state management. The meaningful difference is how each makes change visible: a dependency graph or an event stream. Prototype a real feature, count the files and concepts a new developer must learn, and choose the model your team can explain consistently. Consistency will outperform cleverness over the life of the app."
+  },
+  {
+    "title": "Flutter vs React Native vs Kotlin Multiplatform in 2026",
+    "slug": "flutter-react-native-kotlin-multiplatform",
+    "category": "mobile-cross-platform",
+    "keyword": "flutter vs react native vs kotlin multiplatform",
+    "meta": "A practical 2026 comparison of Flutter, React Native, and Kotlin Multiplatform for UI, performance, native access, hiring, and long-term cost.",
+    "tags": [
+      "Flutter",
+      "React Native",
+      "Kotlin Multiplatform",
+      "Mobile Architecture",
+      "Cross-Platform"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Cross-platform framework decision flow",
+      "steps": [
+        "Define which layers must be shared: UI, logic, or both",
+        "Audit critical native SDKs and platform APIs",
+        "Prototype the hardest screen in two candidate stacks",
+        "Compare team skills, hiring, testing, and upgrade cost",
+        "Choose a sharing boundary and document the escape hatch"
+      ],
+      "alt": "Diagram of a framework decision moving from sharing scope and SDK audit to prototyping, team cost comparison, and a documented boundary"
+    },
+    "intro": [
+      "The cross-platform conversation has matured. Flutter and React Native compete to own the whole screen, while Kotlin Multiplatform lets teams share logic and choose native or Compose UI per platform. In 2026 the choice is less about which framework can render a button and more about where a team wants its shared boundary to sit.",
+      "This comparison is organized around decisions that survive a launch: UI fidelity, native integration, performance characteristics, hiring, and maintenance. It avoids invented benchmark numbers. Every option can ship a good app; the expensive mistakes come from choosing a sharing model that fights the team's skills or the product's platform requirements."
+    ],
+    "sections": [
+      {
+        "heading": "Three Different Bets on Code Sharing",
+        "paragraphs": [
+          "Flutter shares everything above the platform: widgets, layout, rendering, and business logic. Its renderer draws the interface itself, so the same widget tree looks nearly identical on iOS and Android. Platform-specific behavior arrives through plugins, platform channels, and FFI, not through native views by default.",
+          "React Native shares the application layer in JavaScript or TypeScript while rendering real platform views. Fabric and TurboModules connect React to native components and modules. Kotlin Multiplatform shares Kotlin business logic and data code, then exposes it to Swift on iOS. Compose Multiplatform can also share UI, but that is a separate adoption decision. The shared unit is ordinary Kotlin, not a framework-specific abstraction."
+        ],
+        "bullets": [
+          "Flutter shares UI and logic through its own renderer.",
+          "React Native shares UI logic but uses native views.",
+          "Kotlin Multiplatform shares logic and integrates with native UI.",
+          "Compose Multiplatform optionally shares the UI layer too."
+        ],
+        "callout": {
+          "title": "Sharing is a spectrum",
+          "text": "Decide whether you are sharing pixels, application logic, or both. The answer determines the ecosystem, debugging model, and native skills you need."
+        },
+        "code": {
+          "language": "kotlin",
+          "code": "class Checkout(private val gateway: PaymentGateway) {\n    suspend fun pay(cart: Cart): Receipt {\n        require(cart.items.isNotEmpty()) { \"Cart is empty\" }\n        return gateway.charge(cart.total)\n    }\n}"
+        }
+      },
+      {
+        "heading": "UI Fidelity and Performance",
+        "paragraphs": [
+          "Flutter with Impeller offers predictable frame pacing because shaders are compiled at build time. It is a strong fit for custom, brand-heavy interfaces that should look the same everywhere. The cost is that platform conventions must be recreated deliberately, and very large apps pay attention to binary size and startup work.",
+          "React Native inherits native controls, scrolling, and accessibility behavior, which helps apps that should feel platform-native. Fabric reduces bridge overhead, and Hermes keeps startup predictable. Performance problems usually come from heavy JavaScript work, oversized lists, or poorly written native modules, not from the architecture alone.",
+          "Kotlin Multiplatform has the smallest UI footprint by default because each platform keeps its own UI. That gives the best platform fidelity and access to new OS features, at the cost of building and testing two interfaces. Compose Multiplatform narrows that gap but adds its own rendering and ecosystem considerations."
+        ],
+        "bullets": [
+          "Flutter: consistent custom UI with one rendering model.",
+          "React Native: native controls with a shared React layer.",
+          "Kotlin Multiplatform: native UI with shared Kotlin logic.",
+          "Compose Multiplatform: shared Compose UI with native interop."
+        ],
+        "callout": {
+          "title": "Benchmark the screens you have",
+          "text": "Startup, scrolling, and animation costs depend on architecture and implementation. A generic benchmark will not predict your checkout flow."
+        }
+      },
+      {
+        "heading": "Native Integration and Ecosystem",
+        "paragraphs": [
+          "React Native has the largest JavaScript ecosystem and mature patterns for wrapping native SDKs. If a vendor ships a React Native package, integration is often quick. If it does not, you write a TurboModule or use the interop layer. The JavaScript tooling landscape changes quickly, so dependency hygiene matters.",
+          "Flutter's package ecosystem covers most common needs, and platform channels are straightforward for custom native code. Plugins sometimes lag OS releases, especially for new camera, Bluetooth, or health APIs. Kotlin Multiplatform integrates directly with Android and has clean Swift interop, but third-party libraries are fewer and iOS teams must be comfortable with Kotlin-generated frameworks."
+        ],
+        "bullets": [
+          "Check vendor SDK support before choosing a framework.",
+          "Plan for one custom native module in every option.",
+          "Evaluate plugin maintenance, not just package counts.",
+          "Test new OS betas against your critical integrations."
+        ]
+      },
+      {
+        "heading": "Team, Hiring, and Total Cost",
+        "paragraphs": [
+          "Flutter requires Dart, a language most mobile developers can learn quickly but few already know. React Native leverages JavaScript and TypeScript skills that are widely available, especially on web teams. Kotlin Multiplatform fits organizations with strong Android and iOS engineers who want shared logic without surrendering native UI.",
+          "Total cost includes upgrades, CI, testing devices, and the number of codebases. A shared UI can reduce duplicate work, but it also concentrates risk in one release pipeline. Native UI costs more to build twice but can reduce platform-specific compromise. Model both over two or three years, not one sprint."
+        ],
+        "bullets": [
+          "Audit the team's existing language strengths.",
+          "Estimate native SDK work for each critical feature.",
+          "Plan upgrade cadence and regression testing.",
+          "Choose brownfield compatibility if the app already exists."
+        ],
+        "callout": {
+          "title": "Hiring is a constraint, not a detail",
+          "text": "A framework that is easy to adopt but hard to hire for creates a bottleneck that appears six months later."
+        }
+      }
+    ],
+    "takeaways": [
+      "Flutter shares UI and logic; React Native shares app logic over native views; KMP shares logic with native UI.",
+      "Performance differences depend on the screens and implementation more than on a generic benchmark.",
+      "Ecosystem and vendor SDK support often decide the choice before rendering does.",
+      "Match the sharing model to team skills and the cost of maintaining platform-specific UI."
+    ],
+    "faq": [
+      {
+        "q": "Which framework is best for a startup in 2026?",
+        "a": "A small team shipping one product quickly often benefits from Flutter or React Native because one codebase covers both platforms. If the team already knows TypeScript, React Native reduces ramp-up. If the product needs highly custom visuals, Flutter is a strong fit. Validate with a vertical slice."
+      },
+      {
+        "q": "Is Kotlin Multiplatform only for Android teams?",
+        "a": "No, but it is easiest to adopt when Android and iOS engineers collaborate closely. Android developers write shared Kotlin, while iOS developers consume the framework and keep Swift UI. Teams without Kotlin experience should budget learning time and expect a smaller library ecosystem."
+      },
+      {
+        "q": "Can I migrate an existing app incrementally?",
+        "a": "React Native and Kotlin Multiplatform support incremental adoption better than a full Flutter rewrite. You can add shared screens or modules to an existing native app. Flutter can also be embedded, but the integration is usually heavier. Start with a bounded feature and measure the maintenance cost."
+      }
+    ],
+    "conclusion": "In 2026 there is no universal winner, only a sharing boundary that fits the product. Flutter maximizes UI consistency, React Native leverages web skills and native controls, and Kotlin Multiplatform preserves native interfaces while sharing logic. Prototype the hardest screen, price the native integrations, and include upgrade work in the estimate. The right choice is the one your team can still maintain after the launch excitement fades."
+  },
+  {
+    "title": "Kotlin Multiplatform: Sharing Business Logic Across iOS and Android",
+    "slug": "kotlin-multiplatform-shared-logic",
+    "category": "mobile-cross-platform",
+    "keyword": "kotlin multiplatform shared business logic",
+    "meta": "Share models, networking, and validation across Android and iOS with Kotlin Multiplatform, expect/actual, coroutines, and clean Swift interop.",
+    "tags": [
+      "Kotlin Multiplatform",
+      "Android",
+      "iOS",
+      "Kotlin",
+      "Mobile Architecture"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Kotlin Multiplatform shared module workflow",
+      "steps": [
+        "Identify a platform-agnostic vertical slice to share",
+        "Implement domain, networking, and persistence in commonMain",
+        "Provide platform implementations through expect and actual",
+        "Expose a Swift-friendly API and test it from the iOS app",
+        "Version the framework and both apps as one release train"
+      ],
+      "alt": "Diagram of a Kotlin Multiplatform module moving from slice selection to common code, platform implementations, Swift integration, and release"
+    },
+    "intro": [
+      "Kotlin Multiplatform lets a team write Kotlin once and compile it for Android, iOS, and other targets. The most useful boundary is usually the business layer: models, validation, networking, caching, and use cases. UI stays native, so each platform keeps its navigation, accessibility, and visual conventions without rebuilding the domain logic twice.",
+      "That boundary is powerful but not automatic. Shared code must avoid Android-only APIs, expose an API that Swift can consume comfortably, and handle concurrency in a way both platforms understand. This guide covers project structure, expect/actual declarations, coroutines at the Swift boundary, and the release workflow that keeps the framework in sync with the apps."
+    ],
+    "sections": [
+      {
+        "heading": "Decide What Belongs in Shared Code",
+        "paragraphs": [
+          "Share code that is platform-agnostic and expensive to duplicate. That usually means API clients, DTOs, domain models, validation rules, pagination, caching policy, and analytics event definitions. Keep permissions, notifications, background execution, and UI close to the platform. A shared module should not know whether it is running on Android or iOS unless an interface says so.",
+          "Start with one vertical slice instead of migrating the whole app. A login flow or a product list exercises networking, serialization, error handling, and state exposure. If the slice is pleasant to test and consume from Swift, the boundary is probably right. If it requires leaking platform types everywhere, narrow the shared scope."
+        ],
+        "bullets": [
+          "Share domain rules, networking, and persistence contracts.",
+          "Keep UI, permissions, and OS integrations native.",
+          "Expose interfaces, not platform-specific classes.",
+          "Prove the boundary with one end-to-end feature."
+        ],
+        "callout": {
+          "title": "Share behavior, not everything",
+          "text": "A shared module that reaches into Android context or iOS view controllers becomes a wrapper around two platforms instead of a reusable core."
+        }
+      },
+      {
+        "heading": "Project Structure and expect/actual",
+        "paragraphs": [
+          "A typical module has commonMain, androidMain, and iosMain source sets. Common code depends on Kotlin standard library, coroutines, serialization, and Ktor. Platform source sets provide the engine, database driver, or system clock through expect and actual declarations. Gradle wires the targets and produces an XCFramework for Xcode.",
+          "Keep expect declarations narrow. A function that returns a platform name is easy; an expect class that mirrors half the platform API is not. Prefer interfaces in common code and inject implementations from each platform. That keeps common tests simple and avoids rebuilding the shared module every time a platform detail changes."
+        ],
+        "code": {
+          "language": "kotlin",
+          "code": "// commonMain\nexpect fun platformName(): String\n\nclass SessionRepository(\n    private val api: ApiClient,\n    private val cache: SessionCache,\n) {\n    suspend fun restore(token: String): Session =\n        api.session(token).also { cache.save(it) }\n}\n\n// iosMain\nactual fun platformName(): String =\n    UIDevice.currentDevice.systemName()"
+        }
+      },
+      {
+        "heading": "Coroutines, Flow, and Swift Interop",
+        "paragraphs": [
+          "Kotlin coroutines compile to callbacks when exposed to Swift. A suspend function becomes a completion-handler method, and newer tooling can bridge it to Swift async. That works, but error handling and cancellation need a consistent convention. Wrap results in a sealed type when you want Swift to switch over success and failure without catching Kotlin exceptions.",
+          "Flow is not directly consumable from Swift. Expose a wrapper that collects the flow and calls a Swift closure, or use a library that generates observable adapters. Keep the collection on a defined dispatcher and cancel it when the Swift view disappears. Unbounded streams crossing the language boundary are a common source of leaks."
+        ],
+        "bullets": [
+          "Expose suspend functions with explicit result types.",
+          "Wrap Flow instead of leaking Kotlin types into Swift.",
+          "Define dispatchers inside the shared module.",
+          "Cancel long-lived streams when screens close."
+        ],
+        "callout": {
+          "title": "Concurrency is part of the API",
+          "text": "Document which functions are main-safe, which dispatch to IO, and which must be called from a specific thread. Swift callers cannot infer that from Kotlin signatures."
+        }
+      },
+      {
+        "heading": "Building, Testing, and Shipping",
+        "paragraphs": [
+          "Use commonTest for domain logic and platform-specific tests for actual implementations. A fake HTTP engine and an in-memory database make most shared tests fast and deterministic. Add a small contract test on the Swift side to confirm that the generated framework exposes the methods the app expects, especially after Kotlin or Gradle upgrades.",
+          "For iOS, build an XCFramework and embed it in Xcode. The Gradle task embedAndSignAppleFrameworkForXcode fits a run script build phase and keeps debug builds in sync. For release, version the shared module with the apps, run both test suites in CI, and check binary size and startup impact before shipping."
+        ],
+        "bullets": [
+          "Test common logic without Android or iOS dependencies.",
+          "Run Swift integration tests against the generated framework.",
+          "Pin Kotlin, Gradle, and library versions across CI.",
+          "Measure framework size and startup cost each release."
+        ],
+        "callout": {
+          "title": "One version, two apps",
+          "text": "Tag the shared module and both apps together. A framework built from an unrecorded commit turns production crashes into archaeology."
+        }
+      }
+    ],
+    "takeaways": [
+      "Share domain logic and data code while keeping platform UI native.",
+      "Use narrow expect/actual declarations and inject platform implementations.",
+      "Design the Swift API deliberately, especially for coroutines and Flow.",
+      "Version the shared framework with both apps and test it on both platforms."
+    ],
+    "faq": [
+      {
+        "q": "Can Kotlin Multiplatform share UI too?",
+        "a": "Yes, through Compose Multiplatform, which is a separate layer built on the same Kotlin toolchain. Many teams start by sharing logic and keep SwiftUI and Jetpack Compose native. Sharing UI is a bigger commitment because it changes rendering, navigation, and design-system ownership."
+      },
+      {
+        "q": "Does shared Kotlin increase app size?",
+        "a": "It adds a runtime and the compiled shared code to the app. The exact size depends on dependencies, dead-code elimination, and the framework configuration. Measure the release framework rather than guessing, and avoid pulling large libraries into common code when a platform API already does the job."
+      },
+      {
+        "q": "How do iOS developers debug shared Kotlin?",
+        "a": "They can read stack traces, use Xcode for the Swift side, and attach a Kotlin debugger when needed. Clear logging and small interfaces reduce the need to step into shared code. Teams should agree on ownership and provide a reproducible sample project for framework integration issues."
+      }
+    ],
+    "conclusion": "Kotlin Multiplatform works best when the shared module has a clear job and a clean edge. Put domain rules and data access in common code, keep platform behavior native, and design the Swift API as carefully as the Kotlin one. Start with one feature, test it on both platforms, and version the framework with the apps. The result is less duplication without a second UI framework."
+  },
+  {
+    "title": "Compose Multiplatform: Shared UI for Android and iOS",
+    "slug": "compose-multiplatform-shared-ui",
+    "category": "mobile-cross-platform",
+    "keyword": "compose multiplatform shared ui",
+    "meta": "Build one Compose UI for Android and iOS with Compose Multiplatform: project setup, resources, navigation, state, and platform-specific polish.",
+    "tags": [
+      "Compose Multiplatform",
+      "Kotlin",
+      "Android",
+      "iOS",
+      "Shared UI"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Compose Multiplatform screen lifecycle",
+      "steps": [
+        "Build shared composables in commonMain",
+        "Host the tree from MainActivity or a UIViewController",
+        "Resolve resources and platform services at the edges",
+        "Collect state and handle navigation events",
+        "Profile frames, accessibility, and text input on both platforms"
+      ],
+      "alt": "Diagram of a Compose Multiplatform screen moving from common composables to Android and iOS hosts, state, and platform testing"
+    },
+    "intro": [
+      "Compose Multiplatform brings Jetpack Compose-style UI to Kotlin targets beyond Android. A composable screen can run on Android and iOS from common code, with the iOS side hosted inside a UIViewController. For teams already using Kotlin, it offers a way to share both logic and interface without adopting a separate widget toolkit and language.",
+      "Sharing UI is a bigger decision than sharing a repository. Design systems, accessibility, text input, navigation, and platform conventions all become part of the shared surface. This guide covers the project structure, the iOS entry point, resources and navigation, and the production details that determine whether a shared UI feels native enough."
+    ],
+    "sections": [
+      {
+        "heading": "How Compose Multiplatform Works",
+        "paragraphs": [
+          "Compose Multiplatform is developed by JetBrains and uses the Compose compiler with Kotlin Multiplatform. On Android it renders through the existing Compose runtime. On iOS it renders with Skia inside a native view controller, so the same composables draw the interface. Platform APIs are reached through expect/actual declarations or injected interfaces.",
+          "Compose Multiplatform for iOS reached stable status in 2025, which moved it from experiment to a viable option for production apps. Stability does not remove the need to test on real devices. Text editing, accessibility, back gestures, and keyboard behavior are the areas where a shared UI most often needs platform-specific attention."
+        ],
+        "bullets": [
+          "Common composables render on Android and iOS.",
+          "iOS hosts Compose inside a UIViewController.",
+          "Kotlin logic and UI can live in the same module.",
+          "Platform behavior still needs explicit integration."
+        ],
+        "code": {
+          "language": "kotlin",
+          "code": "@Composable\nfun App() {\n    MaterialTheme {\n        var count by remember { mutableStateOf(0) }\n        Button(onClick = { count++ }) {\n            Text(\"Tapped $count times\")\n        }\n    }\n}"
+        }
+      },
+      {
+        "heading": "Project Layout and the iOS Entry Point",
+        "paragraphs": [
+          "A common layout uses a composeApp module with commonMain, androidMain, and iosMain source sets. Shared composables live in commonMain. Android starts them from MainActivity, while iOS calls a Kotlin function that returns a UIViewController. The iOS app can wrap that controller in SwiftUI or present it directly.",
+          "Keep the entry point thin. The iOS host should configure the window, lifecycle, and any native services, then hand control to Compose. Avoid putting navigation or business logic in the Swift wrapper, because it will drift from the Android path. Shared app state belongs in common code with platform-specific adapters at the edges."
+        ],
+        "code": {
+          "language": "swift",
+          "code": "struct ComposeView: UIViewControllerRepresentable {\n    func makeUIViewController(context: Context) -> UIViewController {\n        MainViewControllerKt.MainViewController()\n    }\n\n    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}\n}"
+        },
+        "callout": {
+          "title": "One app, two hosts",
+          "text": "The Swift host is not a second app. Keep it focused on lifecycle and native services so both platforms exercise the same composable tree."
+        }
+      },
+      {
+        "heading": "Resources, Navigation, and State",
+        "paragraphs": [
+          "Compose Multiplatform resources provide typed access to strings, images, and fonts in common code. Use the generated Res class and stringResource rather than hard-coded text, and provide locale-specific files where needed. For navigation, choose a library that supports common code or keep a small sealed-class router for simple apps.",
+          "State can use ViewModel-like classes from common code, with lifecycle-aware collection on each platform. Keep screen state immutable and hoist navigation events to the host. Platform services such as haptics, permissions, file picking, and sharing should sit behind interfaces with Android and iOS implementations, not behind conditional checks scattered through composables."
+        ],
+        "bullets": [
+          "Use generated resources for strings and assets.",
+          "Keep navigation state in common code where possible.",
+          "Inject platform services through interfaces.",
+          "Hoist side effects out of composables."
+        ],
+        "callout": {
+          "title": "Resources are part of the design system",
+          "text": "Hard-coded labels and dimensions in composables make localization and platform tuning painful. Treat resources and theme tokens as shared API."
+        }
+      },
+      {
+        "heading": "Performance, Accessibility, and Polish",
+        "paragraphs": [
+          "Compose on iOS is GPU-rendered, so the same rules apply as on Android: avoid unnecessary recomposition, keep lists lazy, and measure frame time on physical devices. Startup includes loading the Kotlin runtime and the Compose framework, so defer non-critical initialization. Test on older iPhones, not only the latest simulator.",
+          "Accessibility needs deliberate work. Verify screen-reader labels, focus order, dynamic type, and contrast on both platforms. Text fields, selection handles, and keyboard avoidance are common gaps. Native navigation gestures and back behavior should be tested explicitly, because a shared UI can look right while feeling wrong."
+        ],
+        "bullets": [
+          "Profile recomposition and scrolling on real devices.",
+          "Test VoiceOver and TalkBack flows.",
+          "Verify text input, selection, and keyboard behavior.",
+          "Check back gestures and safe-area handling."
+        ],
+        "callout": {
+          "title": "Native feel is detail work",
+          "text": "Shared UI gets you consistency. Platform-specific spacing, motion, and input behavior are what make it feel at home."
+        }
+      }
+    ],
+    "takeaways": [
+      "Compose Multiplatform shares composable UI across Android and iOS from Kotlin.",
+      "iOS hosts the shared UI in a UIViewController; keep the Swift wrapper thin.",
+      "Resources, navigation, and platform services need explicit common-code boundaries.",
+      "Accessibility, text input, and startup performance decide whether shared UI feels native."
+    ],
+    "faq": [
+      {
+        "q": "Is Compose Multiplatform the same as Jetpack Compose?",
+        "a": "It uses the same Compose programming model and much of the same API, but adds multiplatform targets, resources, and iOS hosting. Android-specific APIs are not available in common code. Think of it as Compose with a broader target set and a few different libraries."
+      },
+      {
+        "q": "Can I share only part of the UI?",
+        "a": "Yes. You can embed Compose screens inside a native app or keep some screens in SwiftUI and Jetpack Compose. Incremental adoption works best when shared screens have clear entry points and do not depend on native navigation internals. Start with a self-contained flow."
+      },
+      {
+        "q": "Does shared UI hurt app performance?",
+        "a": "It can add startup and rendering overhead compared with fully native UI, especially on older devices. The difference depends on the screen and implementation. Profile startup, scrolling, and text input on real hardware, and keep the shared tree lean rather than assuming either outcome."
+      }
+    ],
+    "conclusion": "Compose Multiplatform is a credible way to share UI without abandoning Kotlin or native integration. The technical setup is straightforward; the real work is designing a shared surface that respects platform behavior. Keep hosts thin, resources centralized, and accessibility tested. Teams that treat iOS as a first-class target will get consistency without sacrificing the details users feel."
+  },
+  {
+    "title": "Tauri 2 for Mobile and Desktop: A Practical Guide",
+    "slug": "tauri-2-mobile-desktop-guide",
+    "category": "mobile-cross-platform",
+    "keyword": "tauri 2 mobile desktop guide",
+    "meta": "Build one Tauri 2 app for Windows, macOS, Linux, Android, and iOS: project structure, Rust commands, permissions, and mobile workflows.",
+    "tags": [
+      "Tauri",
+      "Rust",
+      "Desktop",
+      "Mobile",
+      "WebView"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Tauri 2 cross-platform build flow",
+      "steps": [
+        "Build the web frontend with the framework of your choice",
+        "Expose privileged operations as scoped Rust commands",
+        "Define capabilities for each window and platform",
+        "Initialize Android and iOS projects with the Tauri CLI",
+        "Sign, package, and test the release on every target"
+      ],
+      "alt": "Diagram of a Tauri 2 build moving from web frontend and Rust commands to capabilities, mobile initialization, and signed releases"
+    },
+    "intro": [
+      "Tauri 2 turns a web frontend into a desktop or mobile app with a Rust core and the operating system's webview. That combination keeps bundles smaller than bundling a browser engine and gives the backend direct access to native APIs. The 2.0 release added stable mobile support, so one project can target Windows, macOS, Linux, Android, and iOS with shared UI and a shared Rust layer.",
+      "The catch is that mobile webviews and desktop webviews are not identical, and app store rules still apply. This guide covers the project layout, Rust commands, the permission model, and the practical differences between desktop and mobile development. It focuses on the parts that cause the most surprises after the first scaffold."
+    ],
+    "sections": [
+      {
+        "heading": "Architecture and the New Mobile Targets",
+        "paragraphs": [
+          "A Tauri app has two halves. The frontend is ordinary HTML, CSS, and JavaScript built by your framework of choice. The backend is a Rust binary that creates windows, registers commands, and talks to the operating system. The two communicate over an IPC channel, and the webview renders the interface on every platform.",
+          "On mobile, Tauri embeds the system webview: WKWebView on iOS and Android WebView. The Rust core runs as a native library inside the app. Desktop builds use WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux. Because rendering engines differ, test CSS, input behavior, and scrolling on each target rather than assuming parity."
+        ],
+        "bullets": [
+          "Frontend: your web stack, rendered in the system webview.",
+          "Backend: Rust commands, plugins, and OS integration.",
+          "Desktop uses WebView2, WKWebView, or WebKitGTK.",
+          "Mobile uses WKWebView or Android WebView."
+        ],
+        "callout": {
+          "title": "Not a browser bundle",
+          "text": "Tauri relies on the installed webview, so behavior follows the OS version. Check your minimum supported OS versions before relying on newer web APIs."
+        }
+      },
+      {
+        "heading": "Project Setup and Rust Commands",
+        "paragraphs": [
+          "Scaffold with create-tauri-app and choose your frontend framework. The src-tauri directory holds Cargo.toml, tauri.conf.json, capabilities, icons, and Rust source. The frontend lives in its own directory and is built by its own toolchain. During development Tauri starts the dev server and points the webview at it.",
+          "Commands are Rust functions exposed to JavaScript. Annotate them with tauri::command, register them in invoke_handler, and call them with invoke from the frontend. Commands can be async and can receive managed state. Keep them small: validate input, call a service, return a serializable result, and map errors into a shape the UI can display."
+        ],
+        "code": {
+          "language": "rust",
+          "code": "#[tauri::command]\nasync fn save_note(state: tauri::State<'_, AppState>, body: String) -> Result<Note, String> {\n    if body.trim().is_empty() {\n        return Err(\"Note body cannot be empty\".into());\n    }\n    state.notes.save(body).await.map_err(|e| e.to_string())\n}\n\nfn main() {\n    tauri::Builder::default()\n        .manage(AppState::new())\n        .invoke_handler(tauri::generate_handler![save_note])\n        .run(tauri::generate_context!())\n        .expect(\"error while running tauri application\");\n}"
+        }
+      },
+      {
+        "heading": "Permissions, Capabilities, and Security",
+        "paragraphs": [
+          "Tauri 2 uses capabilities to decide which windows and platforms can call which commands. A capability file lists permissions such as core defaults or a plugin's allowed operations, and it applies to specific windows. This is more explicit than exposing every command to every window, and it is the first thing to review before shipping.",
+          "Keep the content security policy tight, avoid remote content in the main window, and validate all input again in Rust. Do not expose a general shell or filesystem command just because it is convenient. For updater and deep-link plugins, verify signatures and treat incoming URLs as untrusted. Mobile adds platform permissions and store privacy requirements on top."
+        ],
+        "bullets": [
+          "Grant the smallest capability set per window.",
+          "Scope filesystem access to specific directories.",
+          "Validate input in Rust even when the UI already checks it.",
+          "Review plugin permissions before every release."
+        ],
+        "callout": {
+          "title": "The frontend is untrusted",
+          "text": "Treat JavaScript as a client, not a security boundary. A compromised webview should not be able to call a command that deletes arbitrary files."
+        }
+      },
+      {
+        "heading": "Mobile Development and Release",
+        "paragraphs": [
+          "Initialize mobile targets with the Tauri CLI, which creates the Android and iOS projects. Android development needs the Android SDK, NDK, and a device or emulator; iOS needs Xcode and a signing team. The dev command builds the Rust library, starts the frontend server, and launches the app with hot reload where supported.",
+          "Expect platform gaps. Plugins may support desktop before mobile, and some APIs need custom Kotlin or Swift. Test safe areas, keyboard resizing, back navigation, and file pickers on real devices. For release, configure icons and splash screens, sign the bundles, and budget time for store review because mobile packaging is stricter than desktop installers."
+        ],
+        "bullets": [
+          "Install the mobile toolchains before running init.",
+          "Test plugins on each target, not just desktop.",
+          "Handle safe areas and keyboard behavior explicitly.",
+          "Automate signing and store metadata in CI."
+        ],
+        "callout": {
+          "title": "Desktop first, mobile second",
+          "text": "A desktop-first codebase can ship to mobile, but input, layout, and lifecycle assumptions need a deliberate pass before release."
+        }
+      }
+    ],
+    "takeaways": [
+      "Tauri 2 combines a web frontend with a Rust core and the system webview.",
+      "Mobile support uses WKWebView or Android WebView and adds native toolchains.",
+      "Capabilities and scoped permissions keep the IPC surface small.",
+      "Test webview differences, safe areas, and plugin support on real devices."
+    ],
+    "faq": [
+      {
+        "q": "Is Tauri 2 mobile support production-ready?",
+        "a": "Tauri 2 introduced stable mobile support, and apps can ship to both stores. The ecosystem is younger than the desktop side, so check plugin support for the features you need. Budget time for platform-specific Kotlin or Swift when a plugin does not cover a mobile API."
+      },
+      {
+        "q": "Does Tauri bundle a browser?",
+        "a": "No. It uses the operating system's webview, which keeps installers smaller but means rendering depends on the installed runtime. On Windows that is WebView2, on macOS and iOS WKWebView, on Linux WebKitGTK, and on Android the system WebView."
+      },
+      {
+        "q": "Can I reuse my React or Vue app?",
+        "a": "Usually yes. A Tauri frontend is a normal web build, so most React, Vue, Svelte, or plain JavaScript apps work with minor adjustments. You still need to replace browser-only APIs, design for smaller screens, and route privileged operations through Tauri commands instead of direct network or filesystem access."
+      }
+    ],
+    "conclusion": "Tauri 2 is compelling when you want a small desktop app and a mobile target without maintaining separate UI codebases. The Rust core handles privileged work, the webview handles presentation, and capabilities keep the boundary explicit. Start with one platform, validate plugins early, and treat mobile as a first-class target. The result is a lean app with a security model you can explain."
+  },
+  {
+    "title": "OWASP Mobile Top 10: Securing React Native and Flutter Apps",
+    "slug": "owasp-mobile-top-10-react-native-flutter",
+    "category": "mobile-cross-platform",
+    "keyword": "owasp mobile top 10 react native flutter",
+    "meta": "Apply the OWASP Mobile Top 10 2024 to React Native and Flutter apps with practical controls for storage, auth, transport, and supply chain.",
+    "tags": [
+      "OWASP",
+      "Mobile Security",
+      "React Native",
+      "Flutter",
+      "App Security"
+    ],
+    "featured": false,
+    "diagram": {
+      "title": "Mobile security review workflow",
+      "steps": [
+        "Map data flows, tokens, and privileged operations",
+        "Classify risks against the OWASP Mobile Top 10 2024",
+        "Apply platform storage, transport, and authentication controls",
+        "Harden dependencies, privacy settings, and release builds",
+        "Test the signed artifact and repeat the review each release"
+      ],
+      "alt": "Diagram of a mobile security review moving from data mapping and OWASP classification to controls, release hardening, and artifact testing"
+    },
+    "intro": [
+      "Cross-platform frameworks change how an app is built, not how it is attacked. Credentials still leak, transport still gets downgraded, and binaries still get reverse engineered. The OWASP Mobile Top 10 2024 gives teams a shared vocabulary for those risks. React Native and Flutter add their own wrinkles: JavaScript bundles, Dart AOT snapshots, plugin ecosystems, and bridge layers.",
+      "This guide maps the 2024 categories to concrete controls you can implement in either stack. It avoids claiming that obfuscation is security or that a single library solves storage. The goal is a threat-informed baseline that survives code review, release hardening, and the first incident."
+    ],
+    "sections": [
+      {
+        "heading": "The 2024 List at a Glance",
+        "paragraphs": [
+          "The list covers improper credential usage, supply chain security, authentication and authorization, input and output validation, insecure communication, privacy controls, binary protections, security misconfiguration, insecure data storage, and insufficient cryptography. The order is not a severity ranking. A misconfiguration in one app can matter more than a category near the top.",
+          "Map each category to where your app actually stores and moves data. In React Native, that includes the JavaScript bundle, native modules, AsyncStorage, and the bridge. In Flutter, it includes Dart code, platform channels, plugins, and secure storage. The framework does not remove the risk; it changes the file and API names."
+        ],
+        "bullets": [
+          "M1 credentials, M3 authentication, and M9 storage",
+          "M2 supply chain and M7 binary protections",
+          "M4 input validation and M5 transport",
+          "M6 privacy and M8 misconfiguration",
+          "M10 cryptography underpins storage and transport"
+        ]
+      },
+      {
+        "heading": "Credentials, Storage, and Cryptography",
+        "paragraphs": [
+          "Tokens belong in the iOS Keychain or Android Keystore-backed storage, not AsyncStorage, SharedPreferences, or a plain file. React Native has keychain libraries; Flutter has secure storage plugins that wrap the platform facilities. Set accessibility so secrets are available only when needed, and clear them on logout. Never ship API secrets in the bundle.",
+          "Cryptography failures are usually design failures: custom algorithms, hard-coded keys, ECB mode, or random values from a non-cryptographic generator. Use platform crypto and audited libraries. Hermes bytecode and Dart AOT snapshots raise the effort of inspection but are not encryption. Assume a determined attacker can read the client."
+        ],
+        "code": {
+          "language": "dart",
+          "code": "final storage = FlutterSecureStorage(\n  iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),\n  aOptions: AndroidOptions(),\n);\n\nawait storage.write(key: 'refresh_token', value: token);"
+        },
+        "callout": {
+          "title": "Client secrets are not secrets",
+          "text": "Any key embedded in a mobile app can be extracted. Keep privileged operations behind your API and use short-lived tokens instead of shipping long-lived credentials."
+        }
+      },
+      {
+        "heading": "Authentication, Transport, and Input",
+        "paragraphs": [
+          "Use the system browser with OAuth PKCE for third-party login, validate redirect URIs, and keep access tokens short-lived. Enforce authorization on the server; hiding a button is not access control. Deep links and universal links need allowlists and parameter validation, because any app or website can attempt to open them.",
+          "TLS is table stakes, but pinning needs a rotation plan. A pinned certificate that expires can brick the app, and pinning does not protect a compromised device. Validate all input on the server, escape output, and harden WebViews: disable unnecessary JavaScript bridges, restrict navigation, and never load untrusted remote content with native privileges."
+        ],
+        "bullets": [
+          "Use OAuth PKCE and the system browser.",
+          "Validate redirect URIs and deep link parameters.",
+          "Plan certificate pinning rotation before enabling it.",
+          "Treat WebView content as untrusted."
+        ],
+        "callout": {
+          "title": "Authorization is server-side",
+          "text": "The mobile client can be modified. Every object-level permission check must run on the API, even if the UI already hides the action."
+        }
+      },
+      {
+        "heading": "Supply Chain, Privacy, and Release Hardening",
+        "paragraphs": [
+          "Lock dependencies, review new packages, and run audits in CI. Cross-platform projects pull transitive native code through plugins, so a clean JavaScript or Dart audit is not enough. Check plugin maintenance, permissions, and native SDKs. For binary protections, enable R8 or ProGuard on Android, strip symbols where appropriate, and disable debuggable release builds.",
+          "Privacy controls include collecting only what you need, declaring data use accurately, and avoiding analytics that capture tokens or personal data. On iOS, privacy manifests and required-reason APIs matter. On Android, review backup rules and exported components. None of these controls is complete alone; layer them and verify with a release build on a real device."
+        ],
+        "bullets": [
+          "Pin and audit dependencies, including native plugins.",
+          "Disable debuggable builds and unnecessary exports.",
+          "Minimize analytics and declare data collection.",
+          "Review backup rules and local file permissions."
+        ],
+        "callout": {
+          "title": "Test the release artifact",
+          "text": "Debug builds hide misconfiguration. Inspect the signed release, check its manifest and entitlements, and attempt the attacks you are defending against."
+        }
+      }
+    ],
+    "takeaways": [
+      "The OWASP Mobile Top 10 2024 applies to React Native and Flutter without translation.",
+      "Store tokens in Keychain or Keystore-backed storage, never in plain app storage.",
+      "Authentication, authorization, and input validation must be enforced server-side.",
+      "Supply chain, privacy, and release configuration are part of the security model."
+    ],
+    "faq": [
+      {
+        "q": "Is certificate pinning enough to secure API traffic?",
+        "a": "No. Pinning narrows the set of trusted certificates, but it does not protect against a compromised device, a malicious proxy with user-installed trust, or a vulnerable server. Use TLS, short-lived tokens, server-side authorization, and a rotation plan for pins."
+      },
+      {
+        "q": "Does code obfuscation make a mobile app secure?",
+        "a": "It raises the cost of reverse engineering but does not protect secrets or replace access control. Treat the client as untrusted. Keep privileged logic and long-lived credentials on the server, and use obfuscation as one layer among many."
+      },
+      {
+        "q": "Where should I store tokens in React Native or Flutter?",
+        "a": "Use the platform secure store: Keychain on iOS and Keystore-backed encrypted storage on Android. Libraries such as react-native-keychain or flutter_secure_storage wrap those APIs. Avoid AsyncStorage, SharedPreferences, and plain files for tokens, and clear secrets when the user signs out."
+      }
+    ],
+    "conclusion": "Mobile security is mostly disciplined engineering applied to a hostile environment. The OWASP Mobile Top 10 gives you the categories; the work is mapping them to your storage, auth, transport, dependencies, and release configuration. Do not trust the client, do not ship secrets, and test the signed artifact. A baseline you can verify beats a long list of tools you installed once."
+  }
+]

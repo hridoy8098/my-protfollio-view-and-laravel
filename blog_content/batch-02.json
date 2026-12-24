@@ -1,0 +1,1118 @@
+[
+  {
+    "title": "React 19 Server Components: A Complete Guide",
+    "slug": "react-19-server-components",
+    "category": "web-dev",
+    "keyword": "react 19 server components",
+    "meta": "Understand React 19 Server Components: the server/client boundary, async data fetching, serializable props, streaming, and production pitfalls.",
+    "tags": ["React 19", "Server Components", "Next.js", "RSC", "Web Performance"],
+    "featured": true,
+    "diagram": {
+      "title": "How a React Server Component request renders",
+      "steps": [
+        "The framework receives the request and matches a route",
+        "Server Components run, await data, and build an RSC payload",
+        "Client Components are referenced by module ID, not rendered yet",
+        "The payload streams to the browser and Suspense fills fallbacks",
+        "Client Components hydrate and take over interactivity"
+      ],
+      "alt": "Diagram of a React Server Component request moving from routing through server rendering and streaming to client hydration"
+    },
+    "intro": [
+      "React Server Components change where rendering happens, not just how fast it feels. A Server Component runs on the server, can read a database directly, and sends a compact description of its output instead of a JavaScript bundle. Client Components still ship to the browser, but only where you explicitly mark them.",
+      "React 19 made this model stable, and frameworks such as Next.js expose it through the App Router. The hard part is no longer the API; it is drawing the boundary correctly. This guide covers the mental model, the rules that decide what can cross the boundary, and the patterns that keep a real application fast."
+    ],
+    "sections": [
+      {
+        "heading": "What Server Components Actually Change",
+        "paragraphs": [
+          "A Server Component is a React component that never runs in the browser. It can be async, query a database, read environment secrets, and render other Server Components. Its output is serialized into the React Server Component payload: a stream of rendered elements plus references to Client Component modules.",
+          "That payload is not HTML. The browser receives it while the page is still streaming, and React reconciles it into the existing tree. Client Components are listed by module reference and rendered after their code loads. This is why a Server Component can import a heavy library without adding it to the client bundle."
+        ],
+        "bullets": [
+          "Server Components can be async and await data before returning JSX.",
+          "They cannot use useState, useEffect, or browser APIs.",
+          "Their code never reaches the client bundle.",
+          "They can render Client Components, but props must be serializable."
+        ],
+        "callout": {
+          "title": "The boundary is a module boundary",
+          "text": "Adding \"use client\" marks a file and everything it imports as client code. Keep that file small and push data fetching back up into Server Components."
+        }
+      },
+      {
+        "heading": "Drawing the Client Boundary",
+        "paragraphs": [
+          "The \"use client\" directive marks an entry point. Every module imported by that file joins the client graph, so a single top-level page component marked as client can quietly pull an entire feature into the bundle. Put the directive on small interactive leaves: a search box, a menu, or a form control.",
+          "Props crossing the boundary must be serializable. Strings, numbers, booleans, plain objects, arrays, dates, maps, sets, and promises are supported; functions are not, unless they are Server Actions. Passing a Server Component as children to a Client Component works because the server renders it first and passes the result as a slot."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "// app/products/page.tsx\nimport { db } from \"@/lib/db\";\nimport { AddToCart } from \"./add-to-cart\";\n\nexport default async function ProductsPage() {\n  const products = await db.product.findMany({ take: 20 });\n\n  return (\n    <ul className=\"grid gap-4\">\n      {products.map((product) => (\n        <li key={product.id}>\n          <h2>{product.name}</h2>\n          <p>{product.price}</p>\n          <AddToCart id={product.id} name={product.name} />\n        </li>\n      ))}\n    </ul>\n  );\n}\n\n// app/products/add-to-cart.tsx\n\"use client\";\n\nimport { useState } from \"react\";\n\nexport function AddToCart({ id, name }: { id: string; name: string }) {\n  const [pending, setPending] = useState(false);\n\n  return (\n    <button\n      disabled={pending}\n      onClick={async () => {\n        setPending(true);\n        await fetch(\"/api/cart\", {\n          method: \"POST\",\n          body: JSON.stringify({ id }),\n        });\n        setPending(false);\n      }}\n    >\n      Add {name}\n    </button>\n  );\n}"
+        }
+      },
+      {
+        "heading": "Async Data Fetching and Streaming",
+        "paragraphs": [
+          "Server Components can await directly, which removes a layer of client-side fetching. The catch is that an await blocks the subtree below it unless a Suspense boundary wraps it. Place boundaries around slow, independent regions rather than around the whole page, so fast content paints immediately.",
+          "React streams the shell first, then sends completed boundaries as their promises resolve. A slow recommendation panel should not delay the product title. In Next.js, loading.tsx creates a route-level boundary automatically, while explicit Suspense gives you finer control over which fallback appears where."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "import { Suspense, cache } from \"react\";\nimport { db } from \"@/lib/db\";\n\nconst getRecommendations = cache(async (productId: string) => {\n  return db.product.findMany({\n    where: { relatedTo: productId },\n    take: 6,\n  });\n});\n\nexport default async function ProductPage({\n  params,\n}: {\n  params: Promise<{ id: string }>;\n}) {\n  const { id } = await params;\n\n  return (\n    <article>\n      <h1>Product {id}</h1>\n      <Suspense fallback={<p>Loading recommendations...</p>}>\n        <Recommendations productId={id} />\n      </Suspense>\n    </article>\n  );\n}\n\nasync function Recommendations({ productId }: { productId: string }) {\n  const items = await getRecommendations(productId);\n  return (\n    <ul>\n      {items.map((item) => (\n        <li key={item.id}>{item.name}</li>\n      ))}\n    </ul>\n  );\n}"
+        },
+        "bullets": [
+          "Await independent data in parallel with Promise.all instead of sequential awaits.",
+          "Wrap each slow widget in its own Suspense boundary.",
+          "Use a stable cache layer; React's cache() dedupes work per request.",
+          "Keep fallbacks close in size to the final content to avoid layout shift."
+        ],
+        "callout": {
+          "title": "Streaming is not a substitute for caching",
+          "text": "A boundary improves perceived performance, but every request still pays for the query. Measure TTFB and database time separately."
+        }
+      },
+      {
+        "heading": "Production Pitfalls and Migration Advice",
+        "paragraphs": [
+          "Three problems show up repeatedly. First, secrets leak when server-only modules are imported into client files; use the server-only package to fail the build. Second, serialization errors appear when a prop contains a class instance or a function. Third, teams mark large layout components as client and lose most of the benefit.",
+          "Migrate incrementally. Start with a read-only page, keep its data fetching on the server, and extract only the interactive pieces. Add error boundaries around regions that can fail, and test with JavaScript disabled where progressive enhancement matters. That sequence keeps the app shippable at every step."
+        ],
+        "bullets": [
+          "Add server-only to modules that touch credentials or the database.",
+          "Keep client components at the leaves of the tree.",
+          "Log serialization failures with the component and prop name.",
+          "Measure bundle size before and after each boundary change."
+        ],
+        "callout": {
+          "title": "Server Components are a framework feature",
+          "text": "React provides the primitives, but routing, bundling, and caching come from your framework. The rules only make sense inside that integration."
+        }
+      }
+    ],
+    "takeaways": [
+      "Server Components run only on the server and keep data-fetching code and dependencies out of the client bundle.",
+      "Mark small interactive leaves with \"use client\" so the client graph stays narrow.",
+      "Only serializable values cross the boundary; Server Actions are the exception for functions.",
+      "Stream slow regions behind Suspense boundaries instead of blocking the whole route."
+    ],
+    "faq": [
+      {
+        "q": "Do Server Components replace Client Components?",
+        "a": "No. They split responsibilities. Server Components fetch data and render static structure; Client Components handle state, effects, and browser APIs. Most pages use both, with a small client leaf inside a server-rendered tree. The split is about capabilities, not importance."
+      },
+      {
+        "q": "Can I use Server Components without Next.js?",
+        "a": "React ships the primitives, but you need a bundler and server integration that understand the RSC payload. Next.js is the most common, and React provides bindings for other bundlers. Without that integration, the directives have no effect."
+      },
+      {
+        "q": "Why does my Server Component throw a serialization error?",
+        "a": "A prop passed to a Client Component contains something React cannot serialize, such as a function, class instance, or Symbol. Convert it to plain data, move the logic into a Server Action, or fetch the value inside the Client Component."
+      }
+    ],
+    "conclusion": "Server Components are less about a new API and more about a discipline: fetch close to the data, render on the server, and ship only the interactivity the user needs. Once the boundary is drawn deliberately, the bundle shrinks, the data flow simplifies, and streaming turns slow dependencies into a layout decision instead of a blank screen."
+  },
+  {
+    "title": "Next.js App Router: Streaming and Suspense in Practice",
+    "slug": "nextjs-app-router-streaming-suspense",
+    "category": "web-dev",
+    "keyword": "nextjs app router streaming suspense",
+    "meta": "A practical guide to streaming in the Next.js App Router: Suspense boundaries, loading.tsx, async params, and avoiding request waterfalls.",
+    "tags": ["Next.js", "App Router", "Streaming", "Suspense", "React"],
+    "featured": false,
+    "diagram": {
+      "title": "Streaming render path in the App Router",
+      "steps": [
+        "The request hits the route and the server starts rendering the shell",
+        "Fast static segments flush to the browser immediately",
+        "Slow async components suspend and show their fallbacks",
+        "Resolved segments stream in and replace each fallback",
+        "Client Components hydrate without waiting for the full page"
+      ],
+      "alt": "Diagram of a Next.js App Router page streaming a shell first, then filling Suspense boundaries as data resolves"
+    },
+    "intro": [
+      "The App Router renders on the server by default, but server rendering alone does not make a page feel fast. If one query blocks the tree, the browser waits for the slowest dependency before it can paint anything. Streaming changes that by sending the finished parts of the page first and filling the rest as data arrives.",
+      "Suspense is the control surface for that behavior. This guide covers where to place boundaries, how loading.tsx differs from a manual Suspense wrapper, how to handle the async request APIs in Next.js 15, and how to debug the waterfalls that streaming cannot hide."
+    ],
+    "sections": [
+      {
+        "heading": "How Streaming Works in the App Router",
+        "paragraphs": [
+          "Next.js renders a route as a tree of Server Components. When a component awaits, React pauses that subtree and continues rendering its siblings. The server flushes the shell and any resolved content, then streams the suspended parts as soon as their promises settle.",
+          "The browser does not wait for the whole document. React inserts the streamed chunks into the correct place in the tree. This is why a page can show its header and skeleton quickly while a personalized dashboard is still loading.",
+          "Streaming depends on the server being able to flush early. Compression middleware that buffers the whole response, or a proxy that waits for the origin to finish, will defeat it. Check that your deployment platform supports chunked responses and that no layer is buffering the HTML stream."
+        ],
+        "bullets": [
+          "The initial shell should contain layout, navigation, and above-the-fold structure.",
+          "Each Suspense boundary is an independent unit of progress.",
+          "Streaming reduces perceived latency, not the time a query takes.",
+          "Client Components hydrate as their code arrives, not after the last chunk."
+        ]
+      },
+      {
+        "heading": "Placing Suspense Boundaries That Help",
+        "paragraphs": [
+          "A boundary should match a user-facing region. Wrapping every paragraph creates flicker, while wrapping the entire page recreates the blocking behavior you were trying to escape. Good candidates are a recommendations rail, an activity feed, or a chart that depends on a slower service. Each one can finish without holding up the rest.",
+          "Fallbacks should reserve space. A skeleton with the same dimensions as the final card prevents layout shift, and a boundary around a component that renders nothing useful until it loads is often better removed. If two components always load together, share one boundary."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "// app/dashboard/page.tsx\nimport { Suspense } from \"react\";\nimport { RevenueChart } from \"./revenue-chart\";\nimport { RecentOrders } from \"./recent-orders\";\nimport { ChartSkeleton, TableSkeleton } from \"./skeletons\";\n\nexport default function DashboardPage() {\n  return (\n    <main className=\"space-y-8\">\n      <h1>Dashboard</h1>\n      <Suspense fallback={<ChartSkeleton />}>\n        <RevenueChart />\n      </Suspense>\n      <Suspense fallback={<TableSkeleton />}>\n        <RecentOrders />\n      </Suspense>\n    </main>\n  );\n}"
+        },
+        "callout": {
+          "title": "Suspense is not error handling",
+          "text": "A rejected promise needs an error.tsx boundary or a nested error boundary. Without one, the nearest error boundary replaces the whole segment."
+        }
+      },
+      {
+        "heading": "loading.tsx, Async Params, and Next.js 15 Changes",
+        "paragraphs": [
+          "loading.tsx is a convenience boundary around a route segment. It appears instantly during navigation and is useful for route-level transitions, but it cannot isolate two slow widgets inside the same page. Use it for the page shell and explicit Suspense for independent regions.",
+          "In Next.js 15, params and searchParams are Promises, and cookies(), headers(), and draftMode() are async. Await them where needed, and remember that accessing request data opts the route into dynamic rendering. Type the props with Promise types so the compiler catches missed awaits."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "type PageProps = {\n  params: Promise<{ slug: string }>;\n  searchParams: Promise<{ page?: string }>;\n};\n\nexport default async function ProductPage({\n  params,\n  searchParams,\n}: PageProps) {\n  const { slug } = await params;\n  const { page } = await searchParams;\n  const product = await getProduct(slug);\n\n  return <ProductDetail product={product} page={Number(page ?? 1)} />;\n}"
+        }
+      },
+      {
+        "heading": "Finding and Fixing Request Waterfalls",
+        "paragraphs": [
+          "Streaming hides latency but does not remove it. A common mistake is awaiting a user record, then using its organization ID to fetch settings, then using a setting to fetch a feature flag. Each await adds a round trip that no boundary can compress.",
+          "Start independent requests together with Promise.all, or kick them off before awaiting anything else. Move shared lookups into a cached function so multiple components reuse one query. Use request memoization and your data cache deliberately, and verify the result with server timing logs.",
+          "Server logs are the fastest way to find the slow dependency. Record the duration of each fetch and the route that triggered it, then sort by p95 rather than average. A single query that occasionally takes two seconds is worth more attention than a consistently fast one that nobody notices."
+        ],
+        "bullets": [
+          "Log start and end timestamps for every server-side fetch.",
+          "Use Promise.all for independent queries in the same component.",
+          "Deduplicate shared reads with React cache() or your ORM's loader.",
+          "Keep dynamic APIs out of layouts unless the layout truly needs them."
+        ],
+        "callout": {
+          "title": "Measure with the network panel, not the spinner",
+          "text": "The browser's timing waterfall shows when the shell arrived versus when each streamed chunk landed. That is the real user experience."
+        }
+      }
+    ],
+    "takeaways": [
+      "Streaming sends the shell first and fills suspended regions as their data resolves.",
+      "Place boundaries around user-facing regions, not around every component.",
+      "loading.tsx handles route transitions; explicit Suspense handles independent widgets.",
+      "Fix waterfalls with parallel fetching and caching, because streaming cannot shorten a serial chain."
+    ],
+    "faq": [
+      {
+        "q": "Does streaming work with static rendering?",
+        "a": "Yes, but a fully static route is generated ahead of time, so there is nothing to wait for at request time. Streaming matters when part of the page is dynamic. Partial Prerendering combines a static shell with streamed dynamic holes, but treat it as an opt-in feature and test it carefully."
+      },
+      {
+        "q": "Why does my whole page wait for one slow component?",
+        "a": "The slow component is probably not wrapped in its own Suspense boundary, or it is awaited in a layout above the boundary. Move the await into a child component and wrap that child, so the rest of the tree can render."
+      },
+      {
+        "q": "Should I use loading.tsx or Suspense?",
+        "a": "Use loading.tsx for a route-level loading state during navigation. Use Suspense when two parts of the same page should resolve independently. They compose: a route can have loading.tsx and still contain several nested Suspense boundaries."
+      }
+    ],
+    "conclusion": "Streaming is a layout decision as much as a performance feature. Decide which parts of the page must appear immediately, which can wait, and which should never block each other. With boundaries in the right places and waterfalls removed, the App Router delivers a page that feels complete long before the last query finishes."
+  },
+  {
+    "title": "Tailwind CSS v4: New Engine, CSS-First Config, and Migration",
+    "slug": "tailwind-css-v4-migration",
+    "category": "web-dev",
+    "keyword": "tailwind css v4 migration",
+    "meta": "Migrate to Tailwind CSS v4: the Oxide engine, CSS-first @theme config, automatic content detection, new utilities, and the upgrade path.",
+    "tags": ["Tailwind CSS", "CSS", "Frontend", "Web Development", "Migration"],
+    "featured": false,
+    "diagram": {
+      "title": "Tailwind v4 migration workflow",
+      "steps": [
+        "Upgrade the package and switch to the Vite or PostCSS plugin",
+        "Replace tailwind.config.js with an @theme block in CSS",
+        "Run the upgrade tool and review renamed utilities",
+        "Rebuild custom plugins as @utility and @custom-variant rules",
+        "Test visual regressions across breakpoints and dark mode"
+      ],
+      "alt": "Diagram of a Tailwind CSS v4 migration from package upgrade through CSS-first theme configuration and visual testing"
+    },
+    "intro": [
+      "Tailwind CSS v4 is not a reskin of v3. It replaces the JavaScript build pipeline with a Rust-based engine, moves configuration into CSS, and changes how the framework discovers class names. The result is faster builds and a smaller API surface, but it also means that a project's config file and a few utility names will not survive unchanged.",
+      "This guide explains what actually changed, how to translate a v3 config into v4's CSS-first model, and where migrations usually break. The goal is a predictable upgrade rather than a rewrite, so each step below maps to a concrete file or command."
+    ],
+    "sections": [
+      {
+        "heading": "The Oxide Engine and Automatic Content Detection",
+        "paragraphs": [
+          "Tailwind v4 uses a new engine, codenamed Oxide, written in Rust. It scans source files, generates only the utilities it finds, and integrates with Vite or PostCSS. Builds are noticeably faster, especially in large repositories, and the generated CSS is smaller because unused variants are not emitted.",
+          "Content detection is automatic. Tailwind walks the project, skips .gitignore entries and binary files, and looks for class-like strings. You no longer maintain a content array for typical apps. Dynamic class names still need help: use a safelist via @source inline(...) or write complete class strings in your code."
+        ],
+        "bullets": [
+          "Install @tailwindcss/vite for Vite projects, or @tailwindcss/postcss for everything else.",
+          "Replace the @tailwind base, components, and utilities directives with @import \"tailwindcss\".",
+          "Use @source to add paths outside automatic detection, such as a component library.",
+          "Use @source inline(\"grid-cols-{1..12}\") when classes are assembled at runtime."
+        ],
+        "callout": {
+          "title": "No more content globs by default",
+          "text": "If a class only exists in a CMS field or a database value, Tailwind cannot see it. Keep a short explicit safelist instead of disabling detection."
+        }
+      },
+      {
+        "heading": "CSS-First Configuration with @theme",
+        "paragraphs": [
+          "The tailwind.config.js file is optional in v4. Design tokens live in an @theme block inside your CSS, where each variable uses a namespace such as --color-*, --font-*, --breakpoint-*, or --spacing. Tailwind turns those variables into utilities and exposes them as CSS custom properties at runtime.",
+          "That runtime exposure is the important shift. A token like --color-brand-500 is available to hand-written CSS, inline styles, and SVG fills, not just Tailwind classes. You can also reference theme values inside arbitrary values and custom utilities without duplicating hex codes."
+        ],
+        "code": {
+          "language": "css",
+          "code": "@import \"tailwindcss\";\n\n@theme {\n  --color-brand-50: oklch(0.97 0.02 250);\n  --color-brand-500: oklch(0.62 0.19 250);\n  --color-brand-900: oklch(0.31 0.12 250);\n  --font-display: \"Satoshi\", ui-sans-serif, system-ui, sans-serif;\n  --breakpoint-3xl: 120rem;\n  --spacing-gutter: 1.25rem;\n}\n\n@utility gutter-x {\n  padding-inline: var(--spacing-gutter);\n}"
+        },
+        "bullets": [
+          "Define tokens once in @theme; reference them as var(--color-brand-500).",
+          "Use @utility for custom utilities that should support variants.",
+          "Use @custom-variant for project-specific variants such as themes.",
+          "Load a legacy config with @config \"./tailwind.config.js\" during migration."
+        ]
+      },
+      {
+        "heading": "Utility Renames and Behavioral Changes",
+        "paragraphs": [
+          "Several utilities changed scale in v4. The default ring width is 1px instead of 3px, the default border color is currentColor instead of gray-200, and the shadow, rounded, and blur scales shifted so that old bare names now map to the former sm values. The upgrade tool rewrites most of these, but generated markup and CMS content need a manual check.",
+          "Preflight also changed: placeholders inherit the current text color at reduced opacity, buttons use cursor: default, and dialog margins reset. These are small changes that can alter an existing design. Compare screenshots of forms, tables, and modal dialogs before merging."
+        ],
+        "bullets": [
+          "shadow-sm becomes shadow-xs; shadow becomes shadow-sm.",
+          "rounded-sm becomes rounded-xs; rounded becomes rounded-sm.",
+          "outline-none becomes outline-hidden where the old behavior was intended.",
+          "bg-opacity-* and text-opacity-* are replaced by slash syntax such as bg-black/50."
+        ],
+        "callout": {
+          "title": "Run the upgrade tool, then read the diff",
+          "text": "npx @tailwindcss/upgrade handles imports, config translation, and most renames. It cannot infer intent, so review every changed class in context."
+        }
+      },
+      {
+        "heading": "A Migration Sequence That Avoids Surprises",
+        "paragraphs": [
+          "Start on a branch and upgrade the toolchain first: Node, the framework adapter, and Tailwind itself. Run the codemod, keep the old config available through @config, and get the build green before changing any design tokens. That separates mechanical breakage from visual regressions.",
+          "Next, move tokens into @theme in small groups and delete the corresponding config sections. Then rebuild custom plugins as @utility rules and verify that variants still work. Finish by testing dark mode, container queries, and print styles, which are the areas most likely to depend on old defaults."
+        ],
+        "ordered": true,
+        "bullets": [
+          "Upgrade dependencies and switch to the Vite or PostCSS plugin.",
+          "Run the upgrade tool and review the generated CSS entry point.",
+          "Move theme tokens into @theme and remove the JS config.",
+          "Rewrite plugins and custom variants, then run visual regression tests."
+        ],
+        "callout": {
+          "title": "Browser support is a hard requirement",
+          "text": "Tailwind v4 targets Safari 16.4, Chrome 111, and Firefox 128 or newer. If you support older browsers, stay on v3 or add a compatible fallback layer."
+        }
+      }
+    ],
+    "takeaways": [
+      "Tailwind v4 replaces the JS pipeline with a faster Rust engine and automatic content detection.",
+      "@theme moves design tokens into CSS and exposes them as runtime custom properties.",
+      "Renamed scales and new Preflight defaults require a visual review, not just a codemod.",
+      "Migrate in stages: toolchain, codemod, tokens, plugins, then regression testing."
+    ],
+    "faq": [
+      {
+        "q": "Is tailwind.config.js still supported in v4?",
+        "a": "Yes, through the @config directive, which loads a legacy JavaScript config from your CSS. It is intended as a migration aid. New projects should define tokens in @theme and custom utilities with @utility, because those features integrate with the v4 engine and runtime variables."
+      },
+      {
+        "q": "Does v4 still need a content array?",
+        "a": "Not for normal source files. Tailwind detects templates automatically and respects .gitignore. Add explicit @source paths for packages outside the project root, and safelist classes that are constructed dynamically or stored in a database. A short safelist is safer than turning detection off."
+      },
+      {
+        "q": "Can I use Tailwind v4 with Vue or Svelte scoped styles?",
+        "a": "Yes. Scoped style blocks need @reference \"../app.css\" so that @apply and theme variables resolve in that context. Keep one global stylesheet that imports Tailwind and defines @theme, then reference it from component styles. This also keeps duplicated tokens out of every component."
+      }
+    ],
+    "conclusion": "Tailwind v4 rewards a clean migration. Treat the upgrade as three separate jobs: move the build, translate the config, and re-verify the design. Once the tokens live in CSS and the plugins use the new directives, the faster engine and runtime variables make the stylesheet easier to reason about than the JavaScript config it replaced."
+  },
+  {
+    "title": "Modern CSS: Container Queries and :has() in Production",
+    "slug": "modern-css-container-queries-has",
+    "category": "web-dev",
+    "keyword": "css container queries and has selector",
+    "meta": "Use CSS container queries and :has() in production: component-level responsiveness, form states, performance limits, and graceful fallbacks.",
+    "tags": ["CSS", "Container Queries", "Modern CSS", "Responsive Design", "Frontend"],
+    "featured": false,
+    "diagram": {
+      "title": "Choosing between media, container, and relational CSS",
+      "steps": [
+        "Identify whether the layout depends on viewport or component width",
+        "Add container-type and a container name to the wrapper",
+        "Write @container rules for the component's own breakpoints",
+        "Use :has() for parent and sibling state that classes cannot express",
+        "Test fallbacks, specificity, and rendering cost in production"
+      ],
+      "alt": "Decision diagram for choosing media queries, container queries, or the :has() selector based on layout and state needs"
+    },
+    "intro": [
+      "Two CSS features have quietly changed how components are built. Container queries let an element respond to the width of its parent instead of the viewport. The :has() selector lets a rule depend on what an element contains, which finally makes parent selection practical without JavaScript.",
+      "Both are supported in current evergreen browsers, but support is not the same as a safe production pattern. This guide covers the mental model, the containment rules that trip people up, useful :has() recipes, and the performance and fallback questions worth answering before shipping."
+    ],
+    "sections": [
+      {
+        "heading": "Container Queries in One Mental Model",
+        "paragraphs": [
+          "A container query asks how much space a component has, not how wide the window is. You mark a wrapper with container-type: inline-size, optionally give it a container-name, and write @container rules that apply to its descendants. The same card can render as a row in a sidebar and a stacked block in a wide grid.",
+          "inline-size containment tells the browser that the element's inline size does not depend on its contents. That is what allows the query to resolve before layout finishes, but it also means the container cannot size itself from its children. Put the declaration on a wrapper that already has a width from the grid or flex parent."
+        ],
+        "code": {
+          "language": "css",
+          "code": ".card-shell {\n  container-type: inline-size;\n  container-name: card;\n}\n\n.card {\n  display: grid;\n  gap: 1rem;\n}\n\n@container card (min-width: 28rem) {\n  .card {\n    grid-template-columns: 12rem 1fr;\n    align-items: center;\n  }\n}"
+        },
+        "bullets": [
+          "Use inline-size for width-based queries; size also contains block size and is rarely needed.",
+          "Name containers when nesting is likely, so a rule targets the intended ancestor.",
+          "Container query units such as cqw scale with the container, not the viewport.",
+          "A container cannot query itself; only its descendants can respond."
+        ]
+      },
+      {
+        "heading": "Practical :has() Patterns",
+        "paragraphs": [
+          ":has() matches an element if any relative selector inside it matches. That enables patterns that previously required JavaScript: a form group that turns red when its input is invalid, a card that changes layout when it contains an image, or a navigation item that highlights its parent section.",
+          "Specificity follows the most specific argument, similar to :is(). Keep selectors short and scope them to a component class. Avoid nesting :has() inside :has(), and remember that pseudo-elements are not valid inside it. For state that changes frequently, prefer a class toggle over a broad relational selector."
+        ],
+        "code": {
+          "language": "css",
+          "code": ".field:has(input:user-invalid) {\n  border-color: var(--color-danger);\n}\n\n.field:has(input:user-invalid) .hint {\n  display: block;\n}\n\n.card:has(> img) {\n  grid-template-rows: 12rem auto;\n}\n\n.nav-item:has(a[aria-current=\"page\"]) {\n  background: var(--color-surface-raised);\n}"
+        },
+        "callout": {
+          "title": "user-invalid beats invalid for forms",
+          "text": ":invalid fires while a user is still typing. :user-invalid waits until the field has been blurred or submitted, which produces far less noise."
+        }
+      },
+      {
+        "heading": "Performance, Specificity, and Fallbacks",
+        "paragraphs": [
+          "Container queries are cheap once containment is in place, but containment changes layout behavior. A container with inline-size containment cannot shrink-wrap its content, so applying it to an inline-block button can collapse the design. Audit wrappers before adding the declaration globally.",
+          ":has() can be more expensive because the browser must re-evaluate ancestors when a descendant changes. Modern engines optimize common cases, but broad selectors such as body:has(...) or deeply nested combinations can cause style recalculation across large trees. Scope the selector and measure with the performance panel."
+        ],
+        "bullets": [
+          "Feature-detect with @supports (container-type: inline-size) when a fallback matters.",
+          "Design mobile-first inside the component, then add @container min-width rules.",
+          "Avoid animating properties that trigger layout inside a queried container.",
+          "Keep a class-based fallback for critical states if you support older browsers."
+        ],
+        "callout": {
+          "title": "Progressive enhancement still applies",
+          "text": "A layout that is merely less refined without container queries is a good fallback. A layout that breaks is not."
+        }
+      },
+      {
+        "heading": "Adopting Both Without Rewriting Everything",
+        "paragraphs": [
+          "Start with one repeated component: a product card, a media object, or a dashboard tile. Replace its viewport breakpoints with container rules and compare it in every slot where it appears. That exercise exposes assumptions about available width that media queries were hiding.",
+          "Use :has() only where the state is genuinely relational. If a parent needs to know about a child's state, :has() is a clean fit. If the state is already known in JavaScript, a class is still simpler to debug and cheaper to invalidate. Document the pattern so the next developer does not add a competing selector."
+        ],
+        "ordered": true,
+        "bullets": [
+          "Pick a component that appears at multiple widths.",
+          "Add a named container to its layout wrapper.",
+          "Convert media queries to @container rules and test each slot.",
+          "Add :has() only for states that cannot be expressed with classes.",
+          "Measure style recalculation before and after."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Container queries make components responsive to their own space, which is more reusable than viewport breakpoints.",
+      "inline-size containment is required and changes how the container can size itself.",
+      ":has() enables parent and sibling state selection but should stay scoped and simple.",
+      "Test fallbacks and style recalculation cost before applying either feature broadly."
+    ],
+    "faq": [
+      {
+        "q": "Are container queries safe to use without a polyfill in 2026?",
+        "a": "Yes for current evergreen browsers. Support arrived across Chrome, Safari, and Firefox, and the feature has been stable long enough that most production sites can rely on it. If you must support an older browser, provide a sensible fallback rather than a JavaScript polyfill."
+      },
+      {
+        "q": "Can :has() replace JavaScript state classes?",
+        "a": "Sometimes. It is excellent for form validity, selection, and content-driven layout. It is a poor fit for state that involves timing, network responses, or complex business rules. Use it to express relationships the DOM already contains, and keep JavaScript for everything else."
+      },
+      {
+        "q": "Why did my container collapse after adding container-type?",
+        "a": "inline-size containment prevents the element from sizing itself based on its contents. Give the wrapper an explicit width, flex basis, or grid track. If you need intrinsic sizing, apply containment to an inner wrapper instead."
+      }
+    ],
+    "conclusion": "Container queries and :has() are not novelty selectors; they remove two long-standing reasons to reach for JavaScript or duplicated markup. Use them where the relationship is real, keep the selectors narrow, and verify the layout in every context a component actually appears. The result is CSS that describes components instead of pages."
+  },
+  {
+    "title": "Core Web Vitals Optimization: A Practical Guide to LCP, INP, and CLS",
+    "slug": "core-web-vitals-optimization-guide",
+    "category": "web-dev",
+    "keyword": "core web vitals optimization",
+    "meta": "Optimize Core Web Vitals with a practical workflow for LCP, INP, and CLS: measurement, image and font delivery, main-thread work, and layout stability.",
+    "tags": ["Core Web Vitals", "Performance", "LCP", "INP", "CLS"],
+    "featured": false,
+    "diagram": {
+      "title": "Core Web Vitals optimization loop",
+      "steps": [
+        "Collect field data from real users and segment by device",
+        "Find the slowest LCP element and its critical path",
+        "Profile long tasks and interactions that miss the INP target",
+        "Locate layout shifts caused by media, fonts, and injected content",
+        "Ship fixes, then verify with field data after a full traffic cycle"
+      ],
+      "alt": "Optimization loop diagram for Core Web Vitals covering field measurement, LCP diagnosis, INP profiling, CLS fixes, and verification"
+    },
+    "intro": [
+      "Core Web Vitals turn performance into three user-facing questions: does the main content appear quickly, does the page respond when I interact, and does the layout stay still while I read? LCP, INP, and CLS each answer one of those questions, and each has a different set of fixes.",
+      "The mistake most teams make is optimizing Lighthouse scores instead of field data. This guide starts with measurement, then walks through the highest-leverage fixes for each metric. The thresholds are simple, but the causes are usually architectural, so the order of work matters."
+    ],
+    "sections": [
+      {
+        "heading": "Measure Before You Optimize",
+        "paragraphs": [
+          "Core Web Vitals are assessed at the 75th percentile of page loads, separately for mobile and desktop. A good LCP is 2.5 seconds or less, a good INP is 200 milliseconds or less, and a good CLS is 0.1 or less. Field data from real users is the source of truth; lab tools are for diagnosis.",
+          "Use the web-vitals library to send LCP, INP, and CLS to your analytics, and segment by route, device class, and connection type. PageSpeed Insights adds CrUX data when the origin has enough traffic. For low-traffic sites, rely on your own RUM and test representative devices."
+        ],
+        "bullets": [
+          "Track p75, not averages; a fast median can hide a slow tail.",
+          "Segment by template and device, because a checkout page and a blog post fail differently.",
+          "Record the element or interaction behind each metric, not just the number.",
+          "Keep a baseline before changing anything so you can attribute improvement."
+        ]
+      },
+      {
+        "heading": "LCP: Get the Main Content on Screen",
+        "paragraphs": [
+          "LCP is usually an image, a video poster, or a block of text. The browser must discover the resource, download it, and render it. Four delays dominate: server response time, resource load delay, resource load time, and render delay. Fix the largest one first instead of preloading everything.",
+          "For a hero image, serve a correctly sized AVIF or WebP, add width and height, preload it with fetchpriority=\"high\", and never lazy-load it. For text, reduce render-blocking CSS, subset fonts, and use font-display: swap. If TTFB is the bottleneck, caching and edge delivery matter more than image tweaks."
+        ],
+        "code": {
+          "language": "html",
+          "code": "<link\n  rel=\"preload\"\n  as=\"image\"\n  href=\"/hero.avif\"\n  imagesrcset=\"/hero-640.avif 640w, /hero-1280.avif 1280w\"\n  imagesizes=\"100vw\"\n  fetchpriority=\"high\"\n/>\n\n<img\n  src=\"/hero-1280.avif\"\n  srcset=\"/hero-640.avif 640w, /hero-1280.avif 1280w\"\n  sizes=\"100vw\"\n  width=\"1280\"\n  height=\"720\"\n  alt=\"Team reviewing a dashboard\"\n  fetchpriority=\"high\"\n/>"
+        },
+        "callout": {
+          "title": "Do not lazy-load the LCP image",
+          "text": "loading=\"lazy\" delays discovery until layout runs. It is appropriate for below-the-fold images, not for the element the metric is measuring."
+        }
+      },
+      {
+        "heading": "INP: Keep Interactions Responsive",
+        "paragraphs": [
+          "INP measures the latency from a user interaction to the next frame that reflects it. Long tasks on the main thread are the usual cause: hydration, large JavaScript bundles, third-party tags, and handlers that do too much synchronously. The metric captures the whole interaction, including presentation delay.",
+          "Break work into smaller tasks and yield to the browser between them. scheduler.yield() is the modern way to return control without the clamping behavior of setTimeout. Defer non-critical scripts, load third parties after interaction, and avoid re-rendering large trees on every keystroke."
+        ],
+        "bullets": [
+          "Use the Performance panel to find tasks over 50 ms during real interactions.",
+          "Yield between chunks with scheduler.yield() or an await on a macrotask.",
+          "Move expensive parsing and computation into a Web Worker.",
+          "Audit third-party tags; they often own more main-thread time than your app.",
+          "Keep event handlers small and update state at the right granularity."
+        ],
+        "callout": {
+          "title": "INP is an interaction metric, not a load metric",
+          "text": "A page can load quickly and still fail INP. Test clicks, taps, and key presses on the actual UI, especially menus and form controls."
+        }
+      },
+      {
+        "heading": "CLS: Reserve Space and Stop Moving Content",
+        "paragraphs": [
+          "CLS accumulates unexpected layout shifts. The usual culprits are images without dimensions, web fonts that swap with different metrics, ads and embeds injected above content, and banners that appear after load. Shifts within 500 milliseconds of a user interaction are excluded because they feel intentional.",
+          "Set width and height or aspect-ratio on media, reserve slots for ads and embeds, and use font-size-adjust or a matched fallback font to reduce reflow. Animate transform and opacity instead of layout properties. If content must be inserted, put it below the current viewport or overlay it."
+        ],
+        "bullets": [
+          "Add width and height attributes to every image and video.",
+          "Reserve fixed min-height for dynamic banners and ad slots.",
+          "Use size-adjust and ascent-override in @font-face fallbacks.",
+          "Prefer transform animations over top, left, width, and height."
+        ],
+        "callout": {
+          "title": "One late banner can erase a quarter's work",
+          "text": "A cookie notice or promotion injected above the hero is a common source of a poor CLS score. Render it in a reserved slot or as a fixed overlay."
+        }
+      }
+    ],
+    "takeaways": [
+      "Judge performance with p75 field data segmented by template and device.",
+      "Fix LCP by finding the actual element and removing discovery, download, or render delays.",
+      "Improve INP by breaking long tasks, yielding, and cutting third-party main-thread work.",
+      "Prevent CLS by reserving space for media, fonts, embeds, and late content."
+    ],
+    "faq": [
+      {
+        "q": "What are the Core Web Vitals thresholds in 2026?",
+        "a": "LCP is good at 2.5 seconds or less, INP at 200 milliseconds or less, and CLS at 0.1 or less, measured at the 75th percentile. Values above 4 seconds, 500 milliseconds, and 0.25 are considered poor. These thresholds have been stable since INP replaced FID in 2024."
+      },
+      {
+        "q": "Is a high Lighthouse score enough?",
+        "a": "No. Lighthouse runs a synthetic test on one device and network profile. It is useful for finding opportunities, but it cannot tell you how real users on slow phones experience the page. Use lab data to diagnose and field data to decide whether you improved."
+      },
+      {
+        "q": "How long after a fix should metrics improve?",
+        "a": "CrUX data uses a rolling 28-day window, so a change can take weeks to appear fully. Your own RUM updates faster and is better for verifying a deployment. Compare the same route, device class, and traffic source before drawing conclusions."
+      }
+    ],
+    "conclusion": "Core Web Vitals improve when performance work follows the user's timeline: content discovery, interaction response, and visual stability. Measure the real bottleneck, fix the largest delay, and verify with field data. Chasing a perfect lab score while ignoring the p75 experience is the most common way teams spend months without moving the metric."
+  },
+  {
+    "title": "React 19 use() Hook and Suspense: Reading Promises Cleanly",
+    "slug": "react-19-use-hook-suspense",
+    "category": "web-dev",
+    "keyword": "react 19 use hook suspense",
+    "meta": "Learn how React 19's use() hook reads promises and context, how it differs from hooks, and how to avoid re-created promises and error boundaries.",
+    "tags": ["React 19", "use hook", "Suspense", "JavaScript", "Frontend"],
+    "featured": false,
+    "diagram": {
+      "title": "Reading a promise with use() and Suspense",
+      "steps": [
+        "Create or receive a stable promise outside the component render",
+        "Pass the promise to a component wrapped in Suspense",
+        "Call use(promise) to suspend until the value resolves",
+        "Render the value or let the nearest error boundary catch failures",
+        "Refresh with a transition when the underlying data changes"
+      ],
+      "alt": "Diagram of a React component reading a stable promise with use() inside a Suspense and error boundary"
+    },
+    "intro": [
+      "React 19 introduced use(), a function that reads a promise or a context value during render. It looks like a hook, but it is not one: use() can be called conditionally, inside loops, and after early returns. That flexibility makes it a natural fit for data that is already loading.",
+      "The catch is that use() does not start a request. It only reads a promise that already exists and is stable across renders. Most bugs come from creating a new promise on every render, or from expecting use() to handle errors and caching for you. This guide covers the correct patterns and the boundaries around them."
+    ],
+    "sections": [
+      {
+        "heading": "What use() Does and Does Not Do",
+        "paragraphs": [
+          "use(promise) suspends the component until the promise resolves, then returns its value. On the server, it integrates with the renderer's ability to await; on the client, it relies on Suspense to show a fallback while the promise is pending. use(context) reads a context value and can be called conditionally.",
+          "It does not fetch, cache, deduplicate, or retry. Those responsibilities belong to your data layer. If the promise is recreated during a render, React sees a different thenable and the component can suspend again indefinitely. The promise must be stable, which usually means creating it in a Server Component, an event handler, or a cached function."
+        ],
+        "bullets": [
+          "use() is the only function that may be called conditionally like a hook.",
+          "It reads promises and context, not arbitrary async functions.",
+          "Suspense handles the pending state; an error boundary handles rejection.",
+          "Do not wrap use() in try/catch; use an error boundary instead."
+        ],
+        "callout": {
+          "title": "use() is a reader, not a fetcher",
+          "text": "If you need to start a request, do it in an effect, an event handler, a Server Component, or a framework loader. Pass the resulting promise down."
+        }
+      },
+      {
+        "heading": "Stable Promises and the Server-to-Client Pattern",
+        "paragraphs": [
+          "The cleanest pattern is to create the promise on the server and pass it to a Client Component as a prop. React can serialize a promise in the RSC payload, and the client can read it with use(). The request starts before the client renders, so the fallback time is spent on real work rather than on a round trip after hydration.",
+          "If the promise must start on the client, create it outside render or memoize it with a stable dependency. A common approach is to store it in state, start it in an event handler, and pass it to a child that calls use(). Avoid inline fetch calls in the component body, because every render produces a new promise."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "// app/orders/[id]/page.tsx (Server Component)\nimport { Suspense } from \"react\";\nimport { OrderSummary } from \"./order-summary\";\nimport { getOrder } from \"@/lib/orders\";\n\nexport default async function OrderPage({\n  params,\n}: {\n  params: Promise<{ id: string }>;\n}) {\n  const { id } = await params;\n  const orderPromise = getOrder(id); // start early, do not await\n\n  return (\n    <Suspense fallback={<p>Loading order...</p>}>\n      <OrderSummary orderPromise={orderPromise} />\n    </Suspense>\n  );\n}\n\n// app/orders/[id]/order-summary.tsx\n\"use client\";\n\nimport { use } from \"react\";\nimport type { Order } from \"@/lib/orders\";\n\nexport function OrderSummary({\n  orderPromise,\n}: {\n  orderPromise: Promise<Order>;\n}) {\n  const order = use(orderPromise);\n  return (\n    <p>\n      Order {order.id}: {order.total}\n    </p>\n  );\n}"
+        },
+        "callout": {
+          "title": "Pass the promise, not the result",
+          "text": "Awaiting in the parent defeats the purpose. Hand the pending promise to a child inside Suspense so the rest of the page can render."
+        }
+      },
+      {
+        "heading": "Suspense, Transitions, and Refreshing Data",
+        "paragraphs": [
+          "When a component suspends, the nearest Suspense boundary shows its fallback. If the update was triggered by a transition, React keeps the old UI visible and marks the transition as pending instead of flashing a fallback. That is why useTransition pairs well with navigation and filter changes.",
+          "To refresh a value, create a new promise and render the component with it inside a transition. The old content stays until the new promise resolves. Without a transition, the boundary falls back immediately, which is correct for initial loads but jarring for a search filter."
+        ],
+        "bullets": [
+          "Use useTransition for updates that should not hide existing content.",
+          "Use useDeferredValue when a derived list can lag behind an input.",
+          "Keep Suspense boundaries close to the suspended component.",
+          "Provide an error boundary for every route that reads remote data."
+        ],
+        "callout": {
+          "title": "Do not read the same promise twice",
+          "text": "Reading one promise in two components is fine if it is the same reference. Creating two promises for the same data doubles the request and the latency."
+        }
+      },
+      {
+        "heading": "Common Mistakes and Migration Notes",
+        "paragraphs": [
+          "The first mistake is calling use() on a promise created in the component body. The second is expecting it to work without a Suspense boundary, which throws rather than rendering a fallback. The third is catching the rejection locally; React needs the error to reach an error boundary so it can recover the tree.",
+          "When migrating from useEffect fetching, keep the loading and error states explicit until the new path is proven. use() is not a drop-in replacement for every query library. It is a rendering primitive for promises you already manage, and it works best when a framework or cache owns the request lifecycle."
+        ],
+        "bullets": [
+          "Create promises in Server Components, loaders, or event handlers.",
+          "Wrap the reader in Suspense and an error boundary.",
+          "Use a cache keyed by request parameters to avoid duplicate work.",
+          "Test the rejected path, not just the happy path."
+        ]
+      }
+    ],
+    "takeaways": [
+      "use() reads a stable promise or context value during render and integrates with Suspense.",
+      "It can be called conditionally, unlike hooks, but it still follows React's rendering rules.",
+      "Create promises outside render or on the server so identity stays stable.",
+      "Handle pending states with Suspense and failures with an error boundary."
+    ],
+    "faq": [
+      {
+        "q": "Is use() a replacement for useEffect data fetching?",
+        "a": "Not directly. use() only reads a promise; something else must create and cache it. For client-side fetching, libraries or framework loaders still manage caching, retries, and invalidation. use() is the rendering layer that connects an existing promise to Suspense."
+      },
+      {
+        "q": "Can I call use() inside an if statement?",
+        "a": "Yes. use() is exempt from the rules of hooks, so it can be called conditionally, in loops, and after early returns. It still must be called during render, and the promise or context it reads must be stable enough for React to track."
+      },
+      {
+        "q": "Why does my component suspend forever?",
+        "a": "The promise is probably being recreated on every render, so React never sees the same pending value twice. Move the creation into a Server Component, an event handler, or a memoized function, and pass the same reference down to the component that calls use()."
+      }
+    ],
+    "conclusion": "use() is a small API with a narrow job: read a promise or context during render and let Suspense handle the waiting. The engineering work sits around it, in stable promise creation, caching, and error boundaries. Get those right and async UI becomes ordinary rendering instead of a maze of loading flags."
+  },
+  {
+    "title": "Next.js Server Actions: Mutations, Validation, and Revalidation",
+    "slug": "nextjs-server-actions-guide",
+    "category": "web-dev",
+    "keyword": "nextjs server actions guide",
+    "meta": "Build reliable Next.js Server Actions: form mutations, Zod validation, useActionState, authorization, and cache revalidation with revalidatePath.",
+    "tags": ["Next.js", "Server Actions", "React 19", "Forms", "Web Development"],
+    "featured": false,
+    "diagram": {
+      "title": "Server Action request lifecycle",
+      "steps": [
+        "A form submits to a Server Action over a POST request",
+        "The action authenticates the user and validates FormData",
+        "The database mutation runs inside a transaction",
+        "Revalidation invalidates the affected paths or cache tags",
+        "The UI receives the result and re-renders with fresh data"
+      ],
+      "alt": "Lifecycle diagram of a Next.js Server Action from form submission through validation, mutation, revalidation, and UI update"
+    },
+    "intro": [
+      "Server Actions let a form call a server function without hand-writing an API route. In the App Router, a function marked with \"use server\" can be passed directly to a form's action prop, and React handles the request, the pending state, and the re-render. It feels like a server-rendered form with client-side ergonomics.",
+      "That convenience hides a public endpoint. Anyone can call the action with arbitrary input, so authorization and validation are not optional. This guide covers a production-shaped action: typed input, field errors, optimistic UI, transaction boundaries, and the revalidation calls that keep cached pages honest."
+    ],
+    "sections": [
+      {
+        "heading": "How Server Actions Execute",
+        "paragraphs": [
+          "A Server Action is an async function with the \"use server\" directive at the top of the file or function. Next.js compiles it into a POST endpoint and gives the client a reference. When a form submits, React sends the form data and any bound arguments, then merges the returned value into the UI.",
+          "Actions run on the server, so they can access cookies, headers, and the database. They also run sequentially per client by default, which prevents accidental race conditions in a form. For parallel work, start independent promises inside the action and await them together."
+        ],
+        "bullets": [
+          "Use \"use server\" at the top of a dedicated actions file.",
+          "Actions are public endpoints; authenticate and authorize inside every one.",
+          "Return plain serializable values, not class instances or cyclic database rows.",
+          "Keep actions small and move domain logic into a service module."
+        ],
+        "callout": {
+          "title": "Never trust a hidden field",
+          "text": "A user ID, price, or role sent from the browser is input, not identity. Read the session on the server and derive permissions from it."
+        }
+      },
+      {
+        "heading": "Validation and Typed Form State",
+        "paragraphs": [
+          "Validate on the server even if the client already validates. Parse FormData with a schema, return field-level errors, and keep the previous input so the form can repopulate. Zod is a common choice because the same schema can type the action's return value.",
+          "React 19's useActionState gives you the action result, a form action, and a pending flag. The action returns a discriminated union: success with data, or failure with field errors. useFormStatus covers submit buttons in child components without prop drilling. Keep the client wrapper small, and pass the action down as a prop when the surrounding page is server-rendered."
+        ],
+        "code": {
+          "language": "ts",
+          "code": "\"use server\";\n\nimport { z } from \"zod\";\nimport { auth } from \"@/lib/auth\";\nimport { db } from \"@/lib/db\";\nimport { revalidatePath } from \"next/cache\";\n\nconst schema = z.object({\n  title: z.string().trim().min(3).max(120),\n  body: z.string().trim().min(20),\n});\n\nexport type PostState = {\n  ok: boolean;\n  errors?: Record<string, string[]>;\n};\n\nexport async function createPost(\n  _prev: PostState,\n  formData: FormData,\n): Promise<PostState> {\n  const session = await auth();\n  if (!session?.user) {\n    return { ok: false, errors: { form: [\"Not authorized\"] } };\n  }\n\n  const parsed = schema.safeParse(Object.fromEntries(formData));\n  if (!parsed.success) {\n    const errors: Record<string, string[]> = {};\n    for (const issue of parsed.error.issues) {\n      const key = String(issue.path[0] ?? \"form\");\n      (errors[key] ??= []).push(issue.message);\n    }\n    return { ok: false, errors };\n  }\n\n  await db.post.create({\n    data: { ...parsed.data, authorId: session.user.id },\n  });\n  revalidatePath(\"/posts\");\n  return { ok: true };\n}"
+        },
+        "callout": {
+          "title": "Return errors, do not throw them",
+          "text": "A thrown error reaches the nearest error boundary and loses field context. Return a typed failure for expected validation problems."
+        }
+      },
+      {
+        "heading": "Revalidation and Cache Correctness",
+        "paragraphs": [
+          "After a mutation, the cached page is stale. revalidatePath invalidates a route, while revalidateTag invalidates every fetch tagged with a value. Prefer tags for data used in several places, and call them after the write succeeds, not before. Revalidating too early can repopulate the cache with the old row.",
+          "redirect() throws a special error, so call it outside try/catch or rethrow it. If the action returns data used by useActionState, redirecting discards that state. Choose one pattern per flow: redirect after success, or return a result and update the UI in place."
+        ],
+        "bullets": [
+          "Tag shared reads with next: { tags: [\"posts\"] } and invalidate by tag.",
+          "Use revalidatePath(\"/posts/[slug]\", \"page\") for a specific dynamic route.",
+          "Call revalidation after the transaction commits.",
+          "Keep redirects out of broad try/catch blocks."
+        ],
+        "callout": {
+          "title": "Revalidation is not a transaction",
+          "text": "If the database commit succeeds and revalidation fails, the write is still durable. Log the failure and let the next request repair the cache."
+        }
+      },
+      {
+        "heading": "Security, Limits, and UX Details",
+        "paragraphs": [
+          "Treat every action as an untrusted HTTP handler. Check the session, check ownership of the record, and validate every argument, including bound values. Next.js encrypts closed-over variables, but that protects transport, not authorization. Add rate limits for actions that send email or create expensive resources.",
+          "For UX, show pending states, disable duplicate submits, and return enough detail to correct a field. Use useOptimistic for immediate feedback and reconcile when the action resolves. Set a body size limit if uploads are not part of the flow, and keep large files out of Server Actions."
+        ],
+        "code": {
+          "language": "tsx",
+          "code": "\"use client\";\n\nimport { useActionState } from \"react\";\nimport { createPost, type PostState } from \"./actions\";\n\nconst initialState: PostState = { ok: false };\n\nexport function PostForm() {\n  const [state, formAction, pending] = useActionState(\n    createPost,\n    initialState,\n  );\n\n  return (\n    <form action={formAction} className=\"space-y-4\">\n      <input name=\"title\" aria-describedby=\"title-error\" />\n      {state.errors?.title && (\n        <p id=\"title-error\">{state.errors.title[0]}</p>\n      )}\n\n      <textarea name=\"body\" />\n      {state.errors?.body && <p>{state.errors.body[0]}</p>}\n\n      <button disabled={pending}>\n        {pending ? \"Saving...\" : \"Create post\"}\n      </button>\n    </form>\n  );\n}"
+        },
+        "bullets": [
+          "Authorize the record, not just the route.",
+          "Rate-limit login, invite, and email actions.",
+          "Configure serverActions.bodySizeLimit for forms with uploads.",
+          "Log action failures with a request ID for support."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Server Actions are public POST endpoints, so authorization belongs inside each action.",
+      "Validate FormData on the server and return typed field errors for useActionState.",
+      "Revalidate paths or tags after the write commits to keep cached pages correct.",
+      "Design pending, optimistic, and error states as part of the mutation flow."
+    ],
+    "faq": [
+      {
+        "q": "Are Server Actions a replacement for API routes?",
+        "a": "For form mutations inside the App Router, often yes. They reduce boilerplate and keep the mutation close to the UI. API routes are still a better fit for public APIs, webhooks, mobile clients, and endpoints consumed by systems you do not control."
+      },
+      {
+        "q": "How do I show validation errors next to fields?",
+        "a": "Return a structured object from the action with a field-to-messages map, then render it in the client form. useActionState provides the latest result and pending flag. Keep the submitted values in the returned state so the form does not reset on error."
+      },
+      {
+        "q": "Do Server Actions work without JavaScript?",
+        "a": "Yes when they are attached to a form action. The browser submits the form normally, and Next.js handles the request on the server. Progressive enhancement works, but client-side pending states and optimistic updates obviously require JavaScript."
+      }
+    ],
+    "conclusion": "Server Actions are at their best when they stay small: authenticate, validate, mutate, revalidate, and return a clear result. The framework removes the plumbing, not the responsibility. Treat each action like the endpoint it is, and the form will remain correct under retries, stale caches, and users who never see the happy path."
+  },
+  {
+    "title": "React Compiler: How Automatic Memoization Changes Performance Work",
+    "slug": "react-compiler-automatic-memoization",
+    "category": "web-dev",
+    "keyword": "react compiler automatic memoization",
+    "meta": "Understand how the React Compiler adds automatic memoization, what it optimizes, where it stops, and how performance work changes after adoption.",
+    "tags": ["React", "React Compiler", "Performance", "JavaScript", "Frontend"],
+    "featured": false,
+    "diagram": {
+      "title": "How the React Compiler processes a component",
+      "steps": [
+        "The build step parses components and hooks into a compiler IR",
+        "Rules of React violations are detected and reported",
+        "The compiler inserts memo caches around values and JSX",
+        "Generated code is emitted with a runtime helper for cache slots",
+        "Profiling verifies wins and finds remaining structural costs"
+      ],
+      "alt": "Diagram of the React Compiler parsing a component, checking Rules of React, inserting memo caches, and emitting optimized code"
+    },
+    "intro": [
+      "For years, React performance advice started with memo, useMemo, and useCallback. The React Compiler changes that default. It analyzes components at build time and inserts memoization automatically, so a component re-renders only the parts whose inputs actually changed.",
+      "That does not make performance work obsolete. The compiler optimizes reference stability and repeated computation inside components that follow the Rules of React. It cannot fix slow network waterfalls, oversized bundles, or a state structure that re-renders an entire page. This guide explains what it does, what it assumes, and how to measure the difference."
+    ],
+    "sections": [
+      {
+        "heading": "What Automatic Memoization Actually Means",
+        "paragraphs": [
+          "The compiler builds a model of each component and hook, then wraps values and JSX in memo caches keyed by their dependencies. If a dependency has not changed, React reuses the previous result. This is similar to what useMemo and memo do by hand, but applied consistently across the component tree.",
+          "It works on components and hooks, not on arbitrary functions. It preserves existing memoization and respects opt-outs. The output depends on a small runtime that stores cache slots per component instance, which is why older React versions need the react-compiler-runtime package."
+        ],
+        "bullets": [
+          "Values, JSX elements, and expensive derivations can be cached automatically.",
+          "The compiler does not cache side effects or network requests.",
+          "Existing useMemo and memo calls are not removed unless they are provably safe.",
+          "Opt out a component or hook with the \"use no memo\" directive."
+        ]
+      },
+      {
+        "heading": "The Rules of React Are Now a Build Contract",
+        "paragraphs": [
+          "The compiler assumes components are pure and props are immutable. Mutating a prop, writing to a variable captured from outside, or reading a ref during render can produce stale output once caching is in place. Code that merely looked sloppy before can become visibly wrong.",
+          "Enable the compiler's ESLint rules before enabling the compiler. Fix violations incrementally, starting with shared components. The \"use memo\" directive can opt a specific function in, and \"use no memo\" can exclude a legacy component while you migrate it. Treat each remaining warning as a place where caching could change behavior."
+        ],
+        "bullets": [
+          "Do not mutate props, state, or values captured from an outer scope.",
+          "Keep render free of side effects, including logging and subscriptions.",
+          "Read refs in effects or event handlers, not during render.",
+          "Give lists stable keys; the compiler cannot repair unstable identity."
+        ],
+        "callout": {
+          "title": "Purity is the price of the optimization",
+          "text": "A component that only works because it re-renders on every keystroke is a bug the compiler exposes. Fix the data flow instead of opting out."
+        }
+      },
+      {
+        "heading": "Setting It Up Without Breaking the Build",
+        "paragraphs": [
+          "In a Next.js app, enable the compiler through the framework's experimental flag and confirm the React version. In a custom Vite setup, add the Babel plugin and the runtime package when needed. Start in one route group or package, not the entire monorepo.",
+          "Run the linter, then the test suite, then a production build. Compare bundle size and interaction traces before and after. The compiler can increase code size slightly because of the cache logic, so verify that the runtime win is real for your components."
+        ],
+        "code": {
+          "language": "ts",
+          "code": "// next.config.ts\nimport type { NextConfig } from \"next\";\n\nconst nextConfig: NextConfig = {\n  experimental: {\n    reactCompiler: true,\n  },\n};\n\nexport default nextConfig;"
+        },
+        "callout": {
+          "title": "Compiler on does not mean memo everywhere",
+          "text": "The compiler only caches what it can prove safe. A component that violates the rules may be skipped or compiled conservatively, so lint output is part of the performance story."
+        }
+      },
+      {
+        "heading": "Where Performance Work Moves Next",
+        "paragraphs": [
+          "With repeated renders cheaper, the remaining costs become more visible: large initial bundles, excessive client components, slow data fetching, and layout thrash. Profiling shifts from counting renders to reading flame charts and network waterfalls. The question changes from why did this render to why did this code ship.",
+          "Spend the time you saved on structural work: move state down, split a page into smaller client islands, virtualize long lists, and defer non-critical widgets. The compiler is a safety net for reference stability, not a substitute for an architecture that sends less code."
+        ],
+        "bullets": [
+          "Profile interactions, not just initial render.",
+          "Check whether a component is actually compiled; lint output tells you.",
+          "Measure bundle size separately from render time.",
+          "Remove manual memoization only after confirming the compiler covers the case."
+        ],
+        "callout": {
+          "title": "Keep a rollback path",
+          "text": "Ship the compiler behind a flag, compare field metrics for a full traffic cycle, and keep the previous build available if interaction latency regresses."
+        }
+      }
+    ],
+    "takeaways": [
+      "The React Compiler inserts memoization automatically for components that follow the Rules of React.",
+      "It optimizes render work, not data fetching, bundle size, or DOM layout.",
+      "Lint rules and opt-out directives make adoption incremental and reversible.",
+      "Performance work shifts toward architecture and profiling once repeated renders are cheaper."
+    ],
+    "faq": [
+      {
+        "q": "Do I still need useMemo and useCallback?",
+        "a": "Less often, but not never. The compiler handles most referential stability inside compiled components. Keep manual memoization when you need a guaranteed stable reference for an external library, when a component is excluded from compilation, or when profiling shows the compiler did not cover a hot path."
+      },
+      {
+        "q": "Does the React Compiler work with React 18?",
+        "a": "It can, with the react-compiler-runtime package that provides the cache primitives. React 19 is the smoother path because the runtime is built in and the ecosystem has caught up. Check your framework's integration before upgrading only for the compiler."
+      },
+      {
+        "q": "Can the compiler make my app slower?",
+        "a": "It can increase code size and add cache checks, so a component with trivial render work may not benefit. The risk is highest in small components rendered once. Measure production traces and bundle size, and exclude paths where the overhead outweighs the gain."
+      }
+    ],
+    "conclusion": "The React Compiler turns memoization from a hand-written habit into a build guarantee, but only for code that respects React's rules. Adopt it with linting, a staged rollout, and real measurements. Then spend your performance budget on the things a compiler cannot see: fewer bytes, fewer waterfalls, and a simpler state tree."
+  },
+  {
+    "title": "Vue 3.5 and Nuxt 4: Reactivity Improvements in Practice",
+    "slug": "vue-3-5-nuxt-4-reactivity",
+    "category": "web-dev",
+    "keyword": "vue 3.5 nuxt 4 reactivity",
+    "meta": "Explore Vue 3.5 reactivity improvements and Nuxt 4's app directory, data fetching, and migration path with practical examples for production apps.",
+    "tags": ["Vue", "Nuxt", "Reactivity", "JavaScript", "Frontend"],
+    "featured": false,
+    "diagram": {
+      "title": "Upgrading a Nuxt app to Vue 3.5 and Nuxt 4",
+      "steps": [
+        "Audit dependencies for Vue 3.5 and Nuxt 4 compatibility",
+        "Move source files into the new app directory structure",
+        "Adopt useTemplateRef and reactive props destructuring",
+        "Review data fetching and shared state for SSR correctness",
+        "Run the codemod, test hydration, and deploy gradually"
+      ],
+      "alt": "Migration diagram for a Nuxt application moving to Vue 3.5 and Nuxt 4 with new composables and app directory layout"
+    },
+    "intro": [
+      "Vue 3.5 focused on the reactivity system rather than new syntax. Ref tracking became more memory-efficient, computed values stopped retaining unnecessary references, and several small APIs filled gaps that had forced awkward workarounds. Nuxt 4 builds on that release with a new directory structure and a smoother data layer.",
+      "Upgrading is mostly mechanical, but the interesting work is deciding where the new APIs improve existing code. This guide covers the reactivity changes worth adopting, the Nuxt 4 layout, and the migration steps that keep server rendering and hydration predictable."
+    ],
+    "sections": [
+      {
+        "heading": "What Changed in Vue 3.5 Reactivity",
+        "paragraphs": [
+          "Vue 3.5 reworked how refs are tracked and how computed values invalidate. The practical result is lower memory use in large component trees and fewer unnecessary recalculations. For most teams the change is invisible, which is the point: the same code gets cheaper without a new mental model.",
+          "The release also added APIs that remove common boilerplate. useTemplateRef replaces string refs with a typed reference, useId generates SSR-safe identifiers, and onWatcherCleanup registers teardown logic without a manually managed flag. Reactive props destructuring is now stable, so defaults and destructured values stay reactive."
+        ],
+        "bullets": [
+          "Use useTemplateRef(\"input\") instead of a matching ref string.",
+          "Use useId() for form labels and aria attributes that must match across server and client.",
+          "Use onWatcherCleanup for timers and abort controllers inside watch callbacks.",
+          "Destructure props with defaults; Vue compiles the access so reactivity is preserved."
+        ],
+        "callout": {
+          "title": "Small APIs remove whole bug classes",
+          "text": "useId is easy to ignore until a server-rendered label points at the wrong input after hydration. Adopt it wherever IDs are generated."
+        }
+      },
+      {
+        "heading": "Nuxt 4's New App Directory",
+        "paragraphs": [
+          "Nuxt 4 moves application code into an app/ directory: app.vue, pages, components, layouts, middleware, plugins, and composables live there. The project root keeps nuxt.config.ts, content, public, server, and shared. The split makes the boundary between app code and server code obvious.",
+          "The shared/ folder is for code used by both Vue and Nitro, such as validation schemas and types. Auto-imports still work, but the paths change. Nuxt 4 also defaults to the new structure, and a compatibility flag lets a Nuxt 3 project opt in before a full upgrade."
+        ],
+        "code": {
+          "language": "ts",
+          "code": "// nuxt.config.ts (Nuxt 3 opting into v4 behavior)\nexport default defineNuxtConfig({\n  future: {\n    compatibilityVersion: 4,\n  },\n  experimental: {\n    typedPages: true,\n  },\n});"
+        },
+        "bullets": [
+          "app/ holds Vue application code and its auto-imported composables.",
+          "server/ holds Nitro routes, middleware, and server utilities.",
+          "shared/ holds types and validation used by both sides.",
+          "public/ and content/ stay at the project root."
+        ]
+      },
+      {
+        "heading": "Data Fetching and SSR Correctness",
+        "paragraphs": [
+          "Nuxt 4's useAsyncData and useFetch share data across components when the key matches, and the payload is serialized for hydration. Pass a stable key and avoid creating a new key on every render. Use lazy: true or server: false deliberately, and handle pending and error states in the template.",
+          "For mutations, use $fetch rather than useFetch; the latter is for component data. After a mutation, refresh the relevant async data with refresh() or clearNuxtData(key). On the server, forward cookies and headers explicitly when calling internal APIs, or the request will lose the user's session."
+        ],
+        "code": {
+          "language": "vue",
+          "code": "<script setup lang=\"ts\">\nconst { data: posts, status, error, refresh } = await useAsyncData(\n  \"posts\",\n  () => $fetch(\"/api/posts\"),\n);\n</script>\n\n<template>\n  <p v-if=\"status === 'pending'\">Loading...</p>\n  <p v-else-if=\"error\">Could not load posts.</p>\n  <ul v-else>\n    <li v-for=\"post in posts\" :key=\"post.id\">{{ post.title }}</li>\n  </ul>\n  <button @click=\"refresh()\">Refresh</button>\n</template>"
+        },
+        "bullets": [
+          "Give every useAsyncData call a stable key.",
+          "Use useFetch for component reads and $fetch for event-driven writes.",
+          "Forward cookie and authorization headers in server-side internal requests.",
+          "Watch for hydration mismatches caused by dates, random values, or window access."
+        ],
+        "callout": {
+          "title": "Keys are cache identity",
+          "text": "Two components that use the same key share one request and one payload. Different keys mean duplicate work, even when the URL is identical."
+        }
+      },
+      {
+        "heading": "A Migration Plan That Stays Reversible",
+        "paragraphs": [
+          "Upgrade Vue and Nuxt together, then run the official codemod for the directory move. Fix imports and auto-import paths before touching behavior. Keep the compatibility flag enabled until the structure is stable, and migrate one feature area at a time rather than moving every file in one commit.",
+          "Test server rendering specifically: hydration warnings, cookie-dependent pages, and routes that fetch on both server and client. Then review performance with the Vue devtools and a production build, because development mode hides many of the reactivity improvements you are trying to measure."
+        ],
+        "ordered": true,
+        "bullets": [
+          "Pin Vue 3.5+ and Nuxt 4, then update the lockfile.",
+          "Run the Nuxt migration codemod and move files into app/.",
+          "Replace string template refs and ad-hoc IDs with the new composables.",
+          "Audit useAsyncData keys, headers, and refresh calls.",
+          "Test hydration and deploy behind a canary."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Vue 3.5 makes the reactivity system cheaper without changing how you write components.",
+      "useTemplateRef, useId, and onWatcherCleanup remove common boilerplate and SSR hazards.",
+      "Nuxt 4 separates app/, server/, and shared/ for a clearer ownership boundary.",
+      "Migrate with the codemod, stable async data keys, and explicit hydration testing."
+    ],
+    "faq": [
+      {
+        "q": "Is Nuxt 4 a rewrite?",
+        "a": "No. It is an evolution of Nuxt 3 with a new default directory layout and updated defaults. Most applications migrate by running the codemod, adjusting imports, and testing. The compatibility flag lets you adopt the behavior before reorganizing every file."
+      },
+      {
+        "q": "Do Vue 3.5's reactivity changes require code changes?",
+        "a": "Usually not. Existing refs, computed values, and watchers keep working. The gains come from the internals. You only need to change code if you relied on undocumented behavior or want to adopt the new composables and stable props destructuring."
+      },
+      {
+        "q": "Why do I get hydration mismatches after upgrading?",
+        "a": "Common causes are values that differ between server and client, such as Date.now(), Math.random(), or window access during setup. Move them into onMounted or a client-only component. Also check that useAsyncData keys match between the server render and hydration."
+      }
+    ],
+    "conclusion": "Vue 3.5 and Nuxt 4 are a good example of a framework upgrade that rewards restraint. The reactivity work is mostly free, the new composables remove small sources of bugs, and the directory change clarifies where code belongs. Migrate in slices, verify hydration, and measure in production before declaring the upgrade finished."
+  },
+  {
+    "title": "TypeScript Strict Mode and Project References for Large Apps",
+    "slug": "typescript-strict-project-references",
+    "category": "web-dev",
+    "keyword": "typescript strict mode project references",
+    "meta": "Set up TypeScript strict mode and project references for large apps: compiler flags, composite builds, monorepo layout, and a safe migration path.",
+    "tags": ["TypeScript", "Monorepo", "Tooling", "Architecture", "Web Development"],
+    "featured": false,
+    "diagram": {
+      "title": "Rolling out strict TypeScript in a monorepo",
+      "steps": [
+        "Turn on strict in a leaf package and fix errors by category",
+        "Split shared types into a composite referenced project",
+        "Add project references so builds follow the dependency graph",
+        "Run tsc --build in CI and cache tsbuildinfo files",
+        "Enable extra safety flags once the baseline is clean"
+      ],
+      "alt": "Rollout diagram for strict TypeScript and project references across a monorepo with incremental builds and CI caching"
+    },
+    "intro": [
+      "TypeScript's strict flag is not one setting. It enables a family of checks, from strictNullChecks to strictFunctionTypes, and each one catches a different class of bug. On a small project you turn it on and fix the errors. On a large codebase, that approach stalls within a day.",
+      "Project references solve the other half of the problem: how to type-check and build many packages without recompiling the world. Together, strict mode and references turn TypeScript from a linter you tolerate into a build system you can trust. This guide covers the flags that matter, the reference layout, and the migration order that keeps main green."
+    ],
+    "sections": [
+      {
+        "heading": "What strict Actually Enables",
+        "paragraphs": [
+          "strict is a shorthand for a group of checks: noImplicitAny, strictNullChecks, strictFunctionTypes, strictBindCallApply, strictPropertyInitialization, noImplicitThis, alwaysStrict, and useUnknownInCatchVariables. Newer releases add checks such as strictBuiltinIteratorReturn, so the exact set grows over time. Read the current compiler documentation before assuming what strict covers.",
+          "strictNullChecks is the highest-value flag and the hardest to adopt. It forces you to distinguish null, undefined, and a real value, which surfaces assumptions in API responses, cache lookups, and optional props. noImplicitAny is easier but catches fewer production bugs than teams expect."
+        ],
+        "bullets": [
+          "strictNullChecks: the biggest safety gain and the biggest migration cost.",
+          "noImplicitAny: stops untyped parameters from silently becoming any.",
+          "strictFunctionTypes: catches unsafe callback parameter variance.",
+          "useUnknownInCatchVariables: forces a narrowing step in catch blocks."
+        ]
+      },
+      {
+        "heading": "Flags Worth Adding After strict",
+        "paragraphs": [
+          "Strict mode is a floor, not a ceiling. noUncheckedIndexedAccess makes array and record access return T | undefined, which is accurate and noisy. exactOptionalPropertyTypes distinguishes a missing property from one explicitly set to undefined. noImplicitOverride catches methods that silently replace a base-class member.",
+          "Add these one at a time. Each flag has a distinct error signature, and mixing them makes it impossible to tell which change caused a regression. Track the error count per package, fix the smallest package first, and keep the flag enabled once the count reaches zero."
+        ],
+        "code": {
+          "language": "json",
+          "code": "{\n  \"compilerOptions\": {\n    \"strict\": true,\n    \"noUncheckedIndexedAccess\": true,\n    \"exactOptionalPropertyTypes\": true,\n    \"noImplicitOverride\": true,\n    \"noFallthroughCasesInSwitch\": true,\n    \"forceConsistentCasingInFileNames\": true,\n    \"skipLibCheck\": true\n  }\n}"
+        },
+        "callout": {
+          "title": "skipLibCheck is a pragmatic default",
+          "text": "It skips type checking inside declaration files, which speeds up builds and avoids errors from third-party packages. It does not weaken checks in your own source."
+        }
+      },
+      {
+        "heading": "Project References in a Monorepo",
+        "paragraphs": [
+          "A project reference tells TypeScript that one tsconfig depends on another. The referenced project must set composite: true, which enforces a rootDir, emits declarations, and writes a .tsbuildinfo file. The consumer imports the built types, and tsc --build compiles dependencies in the right order.",
+          "This is what makes incremental builds possible. Change a shared types package and only its dependents rebuild. In a pnpm or Turborepo workspace, references also document the dependency graph, so a package cannot import another package it never declared. That constraint catches accidental coupling before it reaches production."
+        ],
+        "code": {
+          "language": "jsonc",
+          "code": "// tsconfig.json (solution root)\n{\n  \"files\": [],\n  \"references\": [\n    { \"path\": \"packages/types\" },\n    { \"path\": \"packages/ui\" },\n    { \"path\": \"apps/web\" }\n  ]\n}\n\n// packages/ui/tsconfig.json\n{\n  \"extends\": \"../../tsconfig.base.json\",\n  \"compilerOptions\": {\n    \"composite\": true,\n    \"rootDir\": \"src\",\n    \"outDir\": \"dist\",\n    \"declaration\": true,\n    \"declarationMap\": true\n  },\n  \"include\": [\"src\"],\n  \"references\": [{ \"path\": \"../types\" }]\n}"
+        },
+        "bullets": [
+          "composite requires declaration output, so plan for a dist folder.",
+          "declarationMap lets editors jump to the original source of a referenced type.",
+          "Keep rootDir inside the package so output paths stay predictable.",
+          "Reference only packages that are actually imported, not the entire workspace."
+        ],
+        "callout": {
+          "title": "References need emitted declarations",
+          "text": "A referenced project must produce .d.ts files. If you only run a bundler, add a type-check task that runs tsc --build so consumers see fresh types."
+        }
+      },
+      {
+        "heading": "Migration Order and CI",
+        "paragraphs": [
+          "Start at the leaves of the dependency graph: utility packages, shared types, then UI, then apps. Enable strict in one package, fix its errors, and commit. Consumers may see new type errors as signatures become more precise, which is expected and easier to review in small batches.",
+          "In CI, run tsc --build --pretty false and cache the .tsbuildinfo files. Do not run a separate noEmit check that duplicates the build. Keep editor performance in mind too: references let the language server load only the projects a file needs, which is the difference between a usable monorepo and a spinning fan."
+        ],
+        "bullets": [
+          "Fix nullability errors with early returns and explicit types, not non-null assertions.",
+          "Use unknown at boundaries and narrow with a schema or type guard.",
+          "Avoid any as an escape hatch; prefer generics or a local interface.",
+          "Cache .tsbuildinfo in CI and invalidate on lockfile changes."
+        ],
+        "callout": {
+          "title": "Treat type errors like failing tests",
+          "text": "A strict migration that pauses for a quarter loses momentum. Make the count visible, assign packages, and block new errors in CI."
+        }
+      }
+    ],
+    "takeaways": [
+      "strict is a bundle of checks; adopt it package by package instead of all at once.",
+      "strictNullChecks delivers the largest safety gain and deserves the most migration effort.",
+      "Project references encode the dependency graph and enable incremental tsc --build runs.",
+      "Add extra flags one at a time and keep the error count at zero before moving on."
+    ],
+    "faq": [
+      {
+        "q": "Can I enable strict mode gradually?",
+        "a": "Yes. TypeScript lets you override individual flags, so you can start with noImplicitAny, then add strictNullChecks, then turn on the full strict bundle. In a monorepo, do it one package at a time and fix errors before moving to the next."
+      },
+      {
+        "q": "Do project references replace a monorepo build tool?",
+        "a": "No. They handle type checking and declaration builds. Tools such as pnpm, Turborepo, or Nx handle task orchestration, caching, and publishing. References complement those tools by giving TypeScript an accurate dependency graph. You still need a task runner to decide what to build and when."
+      },
+      {
+        "q": "Why does tsc --build say my output is up to date but types are stale?",
+        "a": "The .tsbuildinfo cache or the emitted declarations are out of sync. Delete the build info and dist folders, then rebuild. Also confirm that the consuming project references the source project and that declaration output is enabled."
+      }
+    ],
+    "conclusion": "Strict TypeScript and project references are infrastructure, not syntax. Strict mode raises the floor on correctness; references keep the cost of that correctness from growing with the repository. Adopt both in small, reversible steps, and the compiler becomes a fast, dependable part of the build rather than a tax paid at the end."
+  }
+]

@@ -1,0 +1,1155 @@
+[
+  {
+    "title": "Laravel 12 Performance Tuning: Cache, Queries, and Queues in Production",
+    "slug": "laravel-12-performance-tuning-cache-queries-queues",
+    "keyword": "laravel performance tuning production",
+    "meta": "Speed up Laravel 12 applications with database query caching, eager loading, queue workers, and Redis tuning. A production checklist for fast, scalable PHP backends.",
+    "tags": [
+      "Laravel",
+      "Performance",
+      "PHP",
+      "Redis",
+      "Database"
+    ],
+    "diagram": {
+      "title": "Laravel request performance lifecycle",
+      "steps": [
+        "Request enters the application through the HTTP kernel",
+        "Middleware and service providers boot the framework",
+        "Controller executes queries and builds the response",
+        "Cache layer serves repeated requests from Redis",
+        "Response streams back to the client"
+      ]
+    },
+    "intro": [
+      "Laravel is quick to start and easy to scale, but a beautiful dashboard means little when page loads crawl under real traffic. Production performance comes from deliberate choices: caching heavy queries, eager loading relationships, tuning queue workers, and keeping the database lean. This guide covers the practical tuning steps I apply to every Laravel 12 backend before it reaches production.",
+      "We will look at query optimization, cache strategy, queue worker configuration, Redis tuning, and deployment habits that keep response times low even as traffic grows. Every recommendation maps to a real bottleneck I have seen in shipped applications."
+    ],
+    "sections": [
+      {
+        "heading": "Measure Before You Optimize",
+        "paragraphs": [
+          "Optimization without measurement is guesswork. Start by instrumenting your application so you know where time actually goes. Laravel Telescope gives you request traces, query counts, cache hits, and queue wait times in one dashboard. Combine it with database slow-query logs and New Relic or Blackfire profiles to find the expensive endpoints.",
+          "Focus on the p95 and p99 response times, not the average. A handful of slow requests hurt users more than many fast ones. Once you know which endpoints are slow, you can attack the right layers: database, cache, application code, or network."
+        ],
+        "bullets": [
+          "Install Laravel Telescope and review slow requests weekly.",
+          "Enable database query logging in staging to catch N+1 problems.",
+          "Profile critical endpoints with Blackfire or Xdebug.",
+          "Track p95 and p99 latency per route, not just averages."
+        ],
+        "callout": {
+          "title": "Measure in production-like staging",
+          "text": "Local benchmarks lie. Test with realistic data volumes, warm caches, and production-sized queues before you claim a win."
+        }
+      },
+      {
+        "heading": "Database Queries and Eager Loading",
+        "paragraphs": [
+          "The most common Laravel performance killer is the N+1 query problem. When you loop over a collection and access a relationship, Laravel fires one query per record unless you eager load. Use with() to load relationships up front and turn dozens of queries into one.",
+          "For large tables, paginate with cursor pagination instead of offset pagination. Offset queries grow slower as the offset increases because the database scans and discards rows. Cursor pagination uses a where clause on the last seen ID, so performance stays flat."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use App\\Models\\Order;\nuse App\\Models\\Customer;\n\n// Bad: N+1 queries - one query per order\n$orders = Order::all();\nforeach ($orders as $order) {\n    echo $order->customer->name;\n}\n\n// Good: eager load the relationship in one query\n$orders = Order::with('customer')->get();\nforeach ($orders as $order) {\n    echo $order->customer->name;\n}\n\n// Good: cursor pagination for large tables\n$orders = Order::where('status', 'active')->cursorPaginate(50);"
+        },
+        "bullets": [
+          "Use with() to eager load relationships and avoid N+1 queries.",
+          "Prefer cursorPaginate() over paginate() for deep pages.",
+          "Add indexes on foreign keys and columns used in where clauses.",
+          "Explain slow queries with EXPLAIN and add covering indexes."
+        ]
+      },
+      {
+        "heading": "Cache Strategy with Redis",
+        "paragraphs": [
+          "Laravel's cache facade works with Redis out of the box. Cache expensive computations, API responses, and database results that do not change often. Use Cache::remember() to compute a value once and serve it from cache on subsequent requests.",
+          "Cache tags let you invalidate groups of related keys at once, which is useful when a product update should clear every cache entry that mentions that product. Set sensible TTLs so stale data does not linger forever."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Illuminate\\Support\\Facades\\Cache;\n\n$products = Cache::remember(\n    'products.active',\n    now()->addMinutes(30),\n    fn () => Product::active()->with('category')->get()\n);"
+        },
+        "bullets": [
+          "Cache expensive queries and external API responses.",
+          "Use Cache::remember() for compute-once patterns.",
+          "Group related keys with cache tags for bulk invalidation.",
+          "Set short TTLs on data that changes frequently."
+        ]
+      },
+      {
+        "heading": "Queue Workers and Job Processing",
+        "paragraphs": [
+          "Offload slow work to queues: sending emails, generating reports, processing uploads. Laravel's queue workers process jobs sequentially, so tune the number of workers to match your CPU and memory. Use queue priorities so urgent jobs run before bulk work.",
+          "Monitor failed jobs with php artisan queue:failed-table and retry them regularly. A worker that silently crashes leaves users waiting and data unprocessed."
+        ],
+        "bullets": [
+          "Run multiple queue workers across different priorities.",
+          "Use --tries and --timeout to bound job execution time.",
+          "Review failed jobs daily and fix the root cause.",
+          "Scale workers horizontally during traffic spikes."
+        ],
+        "callout": {
+          "title": "Isolate high-volume queues",
+          "text": "Give email, report generation, and webhook processing separate queue connections so a slow job in one queue does not block the others."
+        }
+      }
+    ],
+    "takeaways": [
+      "Profile before optimizing; guesswork wastes time.",
+      "Eager load relationships with with() to stop N+1 queries.",
+      "Cache expensive results with Redis and Cache::remember().",
+      "Run tuned queue workers and monitor failed jobs.",
+      "Add database indexes on foreign keys and filtered columns."
+    ],
+    "faq": [
+      {
+        "q": "How often should I tune Laravel performance?",
+        "a": "Review slow queries and endpoint latency weekly, and run a full performance audit before every major release or traffic campaign."
+      },
+      {
+        "q": "Does caching break real-time data?",
+        "a": "Only if you cache it. Use short TTLs or cache tags for data that changes, and bypass the cache for endpoints that must show live state."
+      },
+      {
+        "q": "How many queue workers do I need?",
+        "a": "Start with one worker per CPU core per queue priority, then scale up or down based on queue depth and job latency."
+      }
+    ],
+    "conclusion": "Performance tuning is a habit, not a one-time task. Instrument your application, cache aggressively, eager load relationships, and monitor your queues. With those fundamentals in place, your Laravel 12 backend will stay fast as your users and data grow.",
+    "category": "laravel-backend",
+    "featured": true
+  },
+  {
+    "title": "Building Real-Time Features with Laravel Reverb and Echo",
+    "slug": "laravel-reverb-real-time-features",
+    "keyword": "laravel real-time reverb echo",
+    "meta": "Add live notifications, chat, and presence to Laravel apps with Reverb and Laravel Echo. WebSocket setup, channels, and production deployment for real-time PHP backends.",
+    "tags": [
+      "Laravel",
+      "WebSockets",
+      "Reverb",
+      "Real-time",
+      "Echo"
+    ],
+    "diagram": {
+      "title": "Laravel Reverb real-time architecture",
+      "steps": [
+        "Client subscribes to a channel through Echo",
+        "Server broadcasts an event from a controller or job",
+        "Receptor receives the event via Reverb WebSocket",
+        "Client updates the UI instantly without refresh"
+      ]
+    },
+    "intro": [
+      "Static pages feel outdated when users expect live updates. Laravel Reverb is a first-party WebSocket server built for Laravel, and Laravel Echo is the client library that connects your frontend to it. Together they power notifications, chat, live dashboards, and presence without polling.",
+      "This guide shows how to install Reverb, configure Echo, broadcast events from PHP, and deploy real-time features to production with SSL and horizontal scaling."
+    ],
+    "sections": [
+      {
+        "heading": "Installing and Configuring Reverb",
+        "paragraphs": [
+          "Install Reverb with composer require laravel/reverb, then run php artisan install:broadcasting. It publishes config/broadcasting.php, config/reverb.php, and updates your environment with Reverb credentials.",
+          "Start the server with php artisan reverb:start. In production, run it under a process supervisor such as systemd or Supervisor so it restarts automatically after a crash or reboot."
+        ],
+        "bullets": [
+          "Install laravel/reverb and run the broadcasting installer.",
+          "Configure Reverb host, port, and app key in .env.",
+          "Run php artisan reverb:start under a process supervisor.",
+          "Expose the WebSocket port through your firewall and load balancer."
+        ]
+      },
+      {
+        "heading": "Connecting the Frontend with Echo",
+        "paragraphs": [
+          "Install laravel-echo and pusher-js on the frontend. Echo reads your Reverb configuration and opens a WebSocket connection when the page loads. You can then listen to public, private, and presence channels.",
+          "Private channels require authentication. Laravel handles this through Broadcast::routes() and channel authorization callbacks in routes/channels.php, so only authorized users can subscribe."
+        ],
+        "code": {
+          "language": "javascript",
+          "code": "import Echo from 'laravel-echo';\nimport Pusher from 'pusher-js';\n\nwindow.Echo = new Echo({\n    broadcaster: 'reverb',\n    key: import.meta.env.VITE_REVERB_APP_KEY,\n    wsHost: import.meta.env.VITE_REVERB_HOST,\n    wsPort: import.meta.env.VITE_REVERB_PORT,\n    wssPort: import.meta.env.VITE_REVERB_PORT,\n    forceTLS: import.meta.env.VITE_REVERB_SCHEME === 'https',\n    enabledTransports: ['ws', 'wss'],\n});\n\nwindow.Echo.channel('notifications.' + userId)\n    .listen('.App\\\\Events\\\\OrderShipped', (e) => {\n        showNotification(e.order);\n    });"
+        },
+        "bullets": [
+          "Install laravel-echo and pusher-js as frontend dependencies.",
+          "Configure Echo with your Reverb host, key, and port.",
+          "Use private channels with authorization callbacks for user data.",
+          "Listen to server events and update the UI reactively."
+        ]
+      },
+      {
+        "heading": "Broadcasting Events from PHP",
+        "paragraphs": [
+          "Create an event class with php artisan make:event and implement ShouldBroadcast. The event's broadcastOn() method returns the channel, and broadcastWith() defines the payload. Dispatch the event from a controller, job, or listener.",
+          "For presence, use ShouldBroadcast with a presence channel and include user metadata so clients can see who is online in real time."
+        ],
+        "code": {
+          "language": "php",
+          "code": "namespace App\\Events;\n\nuse Illuminate\\Broadcasting\\Channel;\nuse Illuminate\\Broadcasting\\InteractsWithSockets;\nuse Illuminate\\Broadcasting\\PrivateChannel;\nuse Illuminate\\Contracts\\Broadcasting\\ShouldBroadcast;\nuse Illuminate\\Foundation\\Events\\Dispatchable;\nuse Illuminate\\Queue\\SerializesModels;\n\nclass OrderShipped implements ShouldBroadcast\n{\n    use Dispatchable, InteractsWithSockets, SerializesModels;\n\n    public $order;\n\n    public function __construct(public Order $order) {}\n\n    public function broadcastOn(): array\n    {\n        return [\n            new PrivateChannel('notifications.' . $this->order->user_id),\n        ];\n    }\n\n    public function broadcastWith(): array\n    {\n        return [\n            'order_id' => $this->order->id,\n            'status' => 'shipped',\n            'message' => 'Your order is on the way.',\n        ];\n    }\n}"
+        },
+        "bullets": [
+          "Generate events with make:event and implement ShouldBroadcast.",
+          "Return channels from broadcastOn() and payload from broadcastWith().",
+          "Dispatch events from controllers, jobs, or listeners.",
+          "Use presence channels to show online users."
+        ]
+      },
+      {
+        "heading": "Production Deployment and Scaling",
+        "paragraphs": [
+          "Run Reverb behind a load balancer with SSL termination. WebSocket connections are long-lived, so your load balancer must support sticky sessions or connection affinity, and your firewall must allow the WebSocket port.",
+          "Scale horizontally by running Reverb on multiple servers behind a Redis pub/sub adapter so events broadcast on one server reach clients connected to another."
+        ],
+        "bullets": [
+          "Terminate SSL at the load balancer and forward WebSocket traffic.",
+          "Use Redis as the broadcast driver for multi-server setups.",
+          "Monitor WebSocket connection counts and message latency.",
+          "Set idle timeouts and reconnect logic on the client."
+        ],
+        "callout": {
+          "title": "Graceful reconnection builds trust",
+          "text": "Network blips happen. Configure Echo to reconnect automatically and show a subtle reconnect indicator so users know the live feed is recovering."
+        }
+      }
+    ],
+    "takeaways": [
+      "Install Laravel Reverb and configure the WebSocket server.",
+      "Connect the frontend with Laravel Echo and pusher-js.",
+      "Broadcast ShouldBroadcast events from PHP controllers and jobs.",
+      "Use private and presence channels for authenticated users.",
+      "Run Reverb behind SSL with Redis pub/sub for horizontal scaling."
+    ],
+    "faq": [
+      {
+        "q": "Is Reverb free to use?",
+        "a": "Yes. Laravel Reverb is open source and self-hosted. You pay only for the infrastructure it runs on."
+      },
+      {
+        "q": "Can Reverb scale to many servers?",
+        "a": "Yes, with Redis as the broadcast driver. Events published on one server are forwarded to subscribers on every other server."
+      },
+      {
+        "q": "Do I need Pusher if I use Reverb?",
+        "a": "No. Reverb is a self-hosted alternative to Pusher, but Echo's Pusher-compatible client still works with it."
+      }
+    ],
+    "conclusion": "Real-time features turn a static application into a live experience. With Reverb on the server and Echo on the client, you can ship notifications, chat, and presence without managing a separate infrastructure team.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Laravel Octane: High-Performance PHP Applications with Swoole",
+    "slug": "laravel-octane-high-performance-swoole",
+    "keyword": "laravel octane swoole performance",
+    "meta": "Run Laravel applications at high throughput with Octane and Swoole. Persistent application state, RoadRunner comparison, and production deployment tips for PHP backends.",
+    "tags": [
+      "Laravel",
+      "Octane",
+      "Swoole",
+      "Performance",
+      "PHP"
+    ],
+    "diagram": {
+      "title": "Laravel Octane request lifecycle",
+      "steps": [
+        "Application boots once and stays in memory",
+        "Each request runs in a lightweight coroutine",
+        "State persists across requests unless reset",
+        "Response returns without rebooting the framework"
+      ]
+    },
+    "intro": [
+      "Traditional PHP boots the entire framework on every request. Laravel Octane changes that by booting Laravel once and serving many requests from a persistent application server, usually Swoole. The result is dramatically higher throughput and lower latency.",
+      "This guide covers Octane installation, what state persists between requests, caveats to watch for, and how to deploy Octane safely in production."
+    ],
+    "sections": [
+      {
+        "heading": "Installing Octane with Swoole",
+        "paragraphs": [
+          "Install Octane with composer require laravel/octane, then run php artisan octane:install. Choose Swoole as the server when prompted. Swoole is a PHP extension, so install it on your server first.",
+          "Start Octane with php artisan octane:start. It boots Laravel once and keeps workers alive to handle incoming requests."
+        ],
+        "bullets": [
+          "Install the Swoole PHP extension before Octane.",
+          "Run composer require laravel/octane and php artisan octane:install.",
+          "Start with php artisan octane:start --watch during development.",
+          "Verify with php artisan octane:status that workers are healthy."
+        ]
+      },
+      {
+        "heading": "Persistent State and Reset Hooks",
+        "paragraphs": [
+          "Because Laravel boots once, singletons, container bindings, and static properties persist across requests. That is a performance win but a correctness risk. Use Octane's reset hooks to clear caches, close database connections, and reset state between requests.",
+          "Avoid storing request-specific data in static properties or container singletons. Always resolve fresh instances from the container inside each request."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Illuminate\\Support\\Facades\\Route;\n\nOctane::requestStarted(function () {\n    // Reset per-request state here\n});\n\nOctane::requestEnded(function () {\n    // Close connections, clear caches, reset singletons\n});"
+        },
+        "bullets": [
+          "Laravel boots once; state persists across requests.",
+          "Use Octane request hooks to reset state between requests.",
+          "Avoid static properties for request-specific data.",
+          "Resolve services fresh from the container per request."
+        ]
+      },
+      {
+        "heading": "Octane vs RoadRunner",
+        "paragraphs": [
+          "Octane supports both Swoole and RoadRunner. Swoole is a PHP extension with coroutines and high throughput. RoadRunner is a Go-based application server that communicates with PHP over HTTP. Choose Swoole for raw PHP performance, RoadRunner if you want to avoid PHP extensions.",
+          "Both servers keep Laravel in memory, so the same persistence rules apply to both."
+        ],
+        "bullets": [
+          "Swoole offers high throughput with PHP coroutines.",
+          "RoadRunner avoids PHP extensions by running in Go.",
+          "Both keep Laravel booted between requests.",
+          "Pick based on your infrastructure and team expertise."
+        ]
+      },
+      {
+        "heading": "Production Deployment Considerations",
+        "paragraphs": [
+          "Run Octane under a process supervisor such as Supervisor or systemd with auto-restart. Use multiple workers to handle concurrent requests, and monitor memory usage since workers never exit.",
+          "Deploy new code by restarting workers so the fresh code boots. Zero-downtime deployment requires draining connections before restarting."
+        ],
+        "bullets": [
+          "Supervise Octane workers with auto-restart enabled.",
+          "Run enough workers for your CPU and memory budget.",
+          "Restart workers after each deployment to load new code.",
+          "Monitor memory growth and restart leaking workers."
+        ],
+        "callout": {
+          "title": "Memory leaks compound in Octane",
+          "text": "Workers live forever, so a small leak becomes a big problem. Restart workers regularly and profile memory usage under load."
+        }
+      }
+    ],
+    "takeaways": [
+      "Boot Laravel once and serve many requests with Octane.",
+      "Use Swoole for high-throughput PHP coroutine handling.",
+      "Reset state between requests with Octane hooks.",
+      "Supervise workers and restart after deployments.",
+      "Monitor memory usage in long-lived processes."
+    ],
+    "faq": [
+      {
+        "q": "Is Octane compatible with all Laravel packages?",
+        "a": "Most packages work, but anything that assumes a fresh request lifecycle or stores state globally needs review. Test thoroughly before production."
+      },
+      {
+        "q": "Can I use Octane on shared hosting?",
+        "a": "Usually not. Octane requires the ability to run a long-lived server process and install PHP extensions like Swoole."
+      },
+      {
+        "q": "How do I deploy updates with zero downtime?",
+        "a": "Spin up new Octane workers with the new code, drain the old workers, then stop them once connections finish."
+      }
+    ],
+    "conclusion": "Octane turns Laravel into a high-throughput application server. Boot once, serve thousands of requests, reset state carefully, and your PHP backend can match the performance of platforms usually reserved for other languages.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Multitenancy in Laravel: Database-per-Tenant vs Shared Schema",
+    "slug": "laravel-multitenancy-database-per-tenant",
+    "keyword": "laravel multitenancy architecture",
+    "meta": "Choose the right Laravel multitenancy strategy: separate databases, shared schema, or hybrid. Tenant resolution, middleware, and data isolation for SaaS applications.",
+    "tags": [
+      "Laravel",
+      "Multitenancy",
+      "SaaS",
+      "Architecture",
+      "Database"
+    ],
+    "diagram": {
+      "title": "Laravel multitenant request flow",
+      "steps": [
+        "Request arrives with a tenant identifier",
+        "Middleware resolves the tenant from subdomain or header",
+        "Application switches to the tenant database or schema",
+        "Controller queries only that tenant's isolated data"
+      ]
+    },
+    "intro": [
+      "Multitenancy lets one Laravel application serve many customers while keeping each customer's data isolated. The two dominant strategies are database-per-tenant and shared schema. Each has tradeoffs in cost, isolation, and operational complexity.",
+      "This guide compares the strategies, shows how to resolve tenants and switch database connections, and explains when to choose each approach."
+    ],
+    "sections": [
+      {
+        "heading": "Database-per-Tenant Isolation",
+        "paragraphs": [
+          "Each customer gets its own database. This is the strongest isolation model: one tenant's data can never leak into another's, backups are per-customer, and you can restore a single tenant without affecting others.",
+          "The cost is operational complexity. You provision, migrate, and back up many databases. Laravel's tenancy/tenancy package simplifies this by managing central and tenant databases."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Illuminate\\Support\\Facades\\DB;\nuse Stancl\\Tenancy\\Tenancy;\n\n// Switch to the tenant database\nTenancy::initialize($tenant);\n\n$orders = Order::all(); // queries the tenant database\n\n// Back to the central database\nTenancy::end();"
+        },
+        "bullets": [
+          "Strongest data isolation between customers.",
+          "Per-tenant backups and restores are simple.",
+          "Higher operational overhead for many databases.",
+          "Use a central database for billing and tenant metadata."
+        ]
+      },
+      {
+        "heading": "Shared Schema with Tenant ID",
+        "paragraphs": [
+          "All tenants share one database, and every table includes a tenant_id column. Queries always scope by the current tenant. This is cheaper to operate but requires disciplined scoping to prevent cross-tenant data leaks.",
+          "Use a global scope on every tenant model so you never forget to add where('tenant_id', ...). A single missed scope can expose one customer's data to another."
+        ],
+        "code": {
+          "language": "php",
+          "code": "namespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Builder;\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass Order extends Model\n{\n    protected static function booted(): void\n    {\n        static::addGlobalScope('tenant', function (Builder $query) {\n            $query->where('tenant_id', currentTenant()->id);\n        });\n    }\n}"
+        },
+        "bullets": [
+          "One database for all tenants; lower infrastructure cost.",
+          "Scope every query with the current tenant ID.",
+          "Add global scopes to tenant models to prevent mistakes.",
+          "Cross-tenant reporting is easier in one database."
+        ]
+      },
+      {
+        "heading": "Tenant Resolution and Middleware",
+        "paragraphs": [
+          "Resolve the current tenant from a subdomain, custom domain, or request header. Do this early in the request lifecycle with middleware so every layer knows which tenant is active.",
+          "Cache the resolved tenant to avoid repeated database lookups, but invalidate the cache when tenant settings change."
+        ],
+        "bullets": [
+          "Identify tenants by subdomain, domain, or header.",
+          "Resolve the tenant in early middleware.",
+          "Cache tenant resolution results with short TTLs.",
+          "Reject requests that cannot be mapped to a tenant."
+        ],
+        "callout": {
+          "title": "Never trust the tenant from the client",
+          "text": "Always resolve the tenant server-side from a trusted identifier. A forged header must never let one customer see another's data."
+        }
+      },
+      {
+        "heading": "Migrations and Deployments",
+        "paragraphs": [
+          "Run migrations on the central database once, then on every tenant database. With database-per-tenant, this means looping through all tenants and running artisan migrate on each connection.",
+          "Test migrations on a copy of a production tenant database before running them everywhere. A bad migration can break every tenant at once."
+        ],
+        "bullets": [
+          "Migrate the central database for shared tables.",
+          "Loop through tenant databases to run tenant migrations.",
+          "Test migrations on production-like tenant data first.",
+          "Use zero-downtime migration strategies for large tables."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Choose database-per-tenant for strong isolation.",
+      "Choose shared schema for lower operational cost.",
+      "Resolve tenants server-side from trusted identifiers.",
+      "Scope all queries with global tenant scopes.",
+      "Test migrations on tenant data before deploying."
+    ],
+    "faq": [
+      {
+        "q": "Which multitenancy strategy should I choose?",
+        "a": "Choose database-per-tenant if isolation and per-customer backups matter most. Choose shared schema if you have many small customers and want lower infrastructure cost."
+      },
+      {
+        "q": "Can I switch strategies later?",
+        "a": "Yes, but it is a significant migration. Start with the strategy that matches your current scale and customer expectations."
+      },
+      {
+        "q": "How do I prevent data leaks between tenants?",
+        "a": "Use global scopes on all tenant models, resolve tenants server-side, and review every query for missing tenant scoping."
+      }
+    ],
+    "conclusion": "Multitenancy is about trust as much as technology. Pick an isolation strategy that matches your customers' expectations, scope every query ruthlessly, and test migrations as if every tenant is watching.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Laravel Telescope and Horizon: Observability and Queue Monitoring",
+    "slug": "laravel-telescope-horizon-observability",
+    "keyword": "laravel telescope horizon monitoring",
+    "meta": "Monitor Laravel applications with Telescope for requests and Horizon for queues. Installation, metrics, alerts, and production observability for PHP backends.",
+    "tags": [
+      "Laravel",
+      "Telescope",
+      "Horizon",
+      "Observability",
+      "Queues"
+    ],
+    "diagram": {
+      "title": "Laravel observability stack",
+      "steps": [
+        "Request enters the application",
+        "Telescope records queries, cache, and events",
+        "Jobs are pushed to the queue",
+        "Horizon monitors workers and job status"
+      ]
+    },
+    "intro": [
+      "You cannot fix what you cannot see. Laravel Telescope gives you a debug window into requests, database queries, cache operations, queued jobs, and exceptions. Laravel Horizon adds a beautiful dashboard and metrics for your queue system.",
+      "This guide shows how to install Telescope and Horizon, what to monitor in production, and how to set up alerts so you catch problems before users do."
+    ],
+    "sections": [
+      {
+        "heading": "Installing Laravel Telescope",
+        "paragraphs": [
+          "Install Telescope with composer require laravel/telescope --dev, then run php artisan telescope:install. It publishes migration, config, and service provider files.",
+          "In production, restrict Telescope to specific routes or IP addresses. It is a development tool and can expose sensitive data if left open."
+        ],
+        "bullets": [
+          "Install laravel/telescope as a development dependency.",
+          "Run php artisan telescope:install to publish resources.",
+          "Restrict production access by IP or route.",
+          "Watch slow queries, exceptions, and cache hits."
+        ]
+      },
+      {
+        "heading": "Installing and Configuring Horizon",
+        "paragraphs": [
+          "Install Horizon with composer require laravel/horizon, then run php artisan horizon:install. It publishes configuration, migrations, and the Horizon dashboard.",
+          "Start Horizon with php artisan horizon. It supervises your queue workers, tracks job metrics, and provides a web interface for managing failed jobs."
+        ],
+        "code": {
+          "language": "php",
+          "code": "return [\n    'environments' => [\n        'production' => [\n            'supervisor-1' => [\n                'connection' => 'redis',\n                'queue' => ['default'],\n                'balance' => 'simple',\n                'processes' => 10,\n                'tries' => 3,\n            ],\n        ],\n    ],\n];"
+        },
+        "bullets": [
+          "Install laravel/horizon and run the installer.",
+          "Configure supervisor environments per queue.",
+          "Run php artisan horizon under a process manager.",
+          "Use the dashboard to pause, scale, and monitor workers."
+        ]
+      },
+      {
+        "heading": "What to Monitor in Production",
+        "paragraphs": [
+          "Watch slow queries, exception rates, cache hit ratios, and queue wait times. Telescope's request timeline shows exactly what happened during a slow request, while Horizon's metrics show throughput and failure rates per queue.",
+          "Set up alerts on error rates and job failures. A silent queue backup can delay password resets, emails, and webhooks for hours."
+        ],
+        "bullets": [
+          "Monitor slow queries and N+1 patterns daily.",
+          "Alert on exception spikes and failed jobs.",
+          "Track queue depth and worker throughput.",
+          "Review cache hit ratios for expensive keys."
+        ],
+        "callout": {
+          "title": "Telescope is not for production by default",
+          "text": "Disable or restrict Telescope in production. The data it collects can include passwords, tokens, and personal information."
+        }
+      },
+      {
+        "heading": "Alerts and Incident Response",
+        "paragraphs": [
+          "Integrate Telescope and Horizon with your alerting system. When failed jobs exceed a threshold, notify the team. When response times degrade, investigate before users report slowness.",
+          "Keep runbooks for common incidents: failed payment webhooks, backed-up email queues, and slow database queries."
+        ],
+        "bullets": [
+          "Alert on failed job counts per queue.",
+          "Notify on response time p95 regressions.",
+          "Document incident runbooks for the team.",
+          "Review Telescope and Horizon dashboards during outages."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Install Telescope for request and query visibility.",
+      "Install Horizon for queue monitoring and management.",
+      "Restrict Telescope access in production.",
+      "Alert on error rates and queue failures.",
+      "Keep incident runbooks for common failures."
+    ],
+    "faq": [
+      {
+        "q": "Can Telescope run in production?",
+        "a": "Only with strict access controls. It can expose sensitive request data, so limit it to trusted IPs or disable it entirely."
+      },
+      {
+        "q": "Does Horizon replace queue workers?",
+        "a": "No. Horizon manages and monitors workers; you still run php artisan queue:work through Horizon's supervisors."
+      },
+      {
+        "q": "What metrics matter most?",
+        "a": "Failed job count, queue depth, worker throughput, slow query count, and exception rate."
+      }
+    ],
+    "conclusion": "Observability turns guesswork into evidence. With Telescope watching your requests and Horizon watching your queues, you can find and fix problems before your users ever notice them.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Secure Laravel APIs with Sanctum, Tokens, and Rate Limiting",
+    "slug": "laravel-secure-apis-sanctum-tokens",
+    "keyword": "laravel api security sanctum",
+    "meta": "Secure Laravel APIs with Sanctum authentication, personal access tokens, and rate limiting. Token policies, CORS, and protection against common API attacks.",
+    "tags": [
+      "Laravel",
+      "API",
+      "Sanctum",
+      "Security",
+      "Authentication"
+    ],
+    "diagram": {
+      "title": "Laravel Sanctum authentication flow",
+      "steps": [
+        "Client sends credentials to the login endpoint",
+        "Server validates and issues a Sanctum token",
+        "Client includes the token in future requests",
+        "Server verifies the token and scopes access"
+      ]
+    },
+    "intro": [
+      "APIs need authentication that is simple, stateless enough to scale, and secure by default. Laravel Sanctum provides token-based authentication for SPAs, mobile apps, and first-party APIs without the complexity of OAuth.",
+      "This guide covers Sanctum setup, token policies, rate limiting, CORS, and the security habits that keep APIs safe."
+    ],
+    "sections": [
+      {
+        "heading": "Installing Laravel Sanctum",
+        "paragraphs": [
+          "Install Sanctum with composer require laravel/sanctum, then run php artisan vendor:publish --provider=\"Laravel\\Sanctum\\SanctumServiceProvider\" and migrate. Sanctum issues personal access tokens and SPA authentication cookies.",
+          "Add the EnsureFrontendRequestsAreStateful middleware to your API routes if you use SPA authentication, or use token authentication for mobile and third-party clients."
+        ],
+        "bullets": [
+          "Install laravel/sanctum and publish its configuration.",
+          "Run php artisan migrate to create token tables.",
+          "Use token authentication for mobile and external APIs.",
+          "Use stateful authentication for SPA frontends."
+        ]
+      },
+      {
+        "heading": "Token Abilities and Scopes",
+        "paragraphs": [
+          "Sanctum tokens support abilities, which are coarse permissions such as server:manage or order:create. Check abilities in middleware or controllers so a token can only do what it was created for.",
+          "Issue short-lived tokens where possible and rotate them regularly. Long-lived tokens are convenient but risky if they are ever leaked."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Laravel\\Sanctum\\PersonalAccessToken;\n\n$token = $user->createToken('Mobile App', [\n    'orders:read',\n    'orders:write',\n]);\n\n// Check ability in middleware\nif (! $request->user()->tokenCan('orders:write')) {\n    abort(403, 'Insufficient permissions.');\n}"
+        },
+        "bullets": [
+          "Assign abilities to every token at creation time.",
+          "Check tokenCan() before allowing sensitive actions.",
+          "Issue short-lived tokens and rotate them.",
+          "Revoke tokens immediately when a device is lost."
+        ]
+      },
+      {
+        "heading": "Rate Limiting API Endpoints",
+        "paragraphs": [
+          "Laravel's rate limiter protects APIs from brute force, scraping, and denial-of-service attacks. Define limits in RouteServiceProvider and apply them with the throttle middleware.",
+          "Use stricter limits on authentication endpoints and more generous limits on read-heavy public endpoints. Identify clients by IP or authenticated user ID."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Illuminate\\Cache\\RateLimiting\\Limit;\nuse Illuminate\\Support\\Facades\\RateLimiter;\n\nRateLimiter::for('api', function (Request $request) {\n    return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());\n});"
+        },
+        "bullets": [
+          "Define rate limits in RouteServiceProvider.",
+          "Apply throttle middleware to API route groups.",
+          "Use stricter limits on login and write endpoints.",
+          "Identify clients by user ID or IP address."
+        ]
+      },
+      {
+        "heading": "CORS and API Security Headers",
+        "paragraphs": [
+          "Configure CORS so only trusted origins can call your API. Laravel's CORS middleware lets you list allowed origins, headers, and methods explicitly.",
+          "Add security headers such as Content-Security-Policy, X-Content-Type-Options, and Strict-Transport-Security. These are cheap wins that reduce the attack surface."
+        ],
+        "bullets": [
+          "List only trusted origins in CORS configuration.",
+          "Allow only the headers and methods your API needs.",
+          "Send HTTPS-only Strict-Transport-Security headers.",
+          "Validate content types on every incoming request."
+        ],
+        "callout": {
+          "title": "Never trust the client",
+          "text": "Validate every input on the server, even if the frontend already validates it. Clients can be bypassed; server validation cannot."
+        }
+      }
+    ],
+    "takeaways": [
+      "Install Sanctum for token-based API authentication.",
+      "Use token abilities to scope what each token can do.",
+      "Rate limit authentication and write endpoints strictly.",
+      "Configure CORS with trusted origins only.",
+      "Send security headers on every API response."
+    ],
+    "faq": [
+      {
+        "q": "Is Sanctum right for mobile apps?",
+        "a": "Yes. Sanctum personal access tokens are ideal for mobile and third-party clients that call your API directly."
+      },
+      {
+        "q": "How do I revoke a compromised token?",
+        "a": "Delete the PersonalAccessToken record or call $user->tokens()->delete() to revoke all tokens for a user."
+      },
+      {
+        "q": "Can I use Sanctum with OAuth?",
+        "a": "Sanctum is not a full OAuth server. Use Laravel Passport if you need third-party OAuth authorization code flows."
+      }
+    ],
+    "conclusion": "API security starts with authentication and ends with validation. Sanctum gives you simple tokens, rate limiting keeps abuse at bay, and server-side validation ensures no client can bypass your rules.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Testing Laravel Applications: Pest, Feature Tests, and Parallel Testing",
+    "slug": "laravel-testing-pest-feature-tests",
+    "keyword": "laravel testing pest phpunit",
+    "meta": "Test Laravel applications with Pest and PHPUnit. Feature tests, database factories, parallel testing, and CI configuration for reliable PHP backends.",
+    "tags": [
+      "Laravel",
+      "Testing",
+      "Pest",
+      "PHPUnit",
+      "CI"
+    ],
+    "diagram": {
+      "title": "Laravel testing workflow",
+      "steps": [
+        "Write a feature test for a user journey",
+        "Run the test with Pest or PHPUnit",
+        "Database factory creates test data",
+        "Parallel testing runs suites simultaneously"
+      ]
+    },
+    "intro": [
+      "Untested code is technical debt waiting to break. Laravel makes testing pleasant with Pest, PHPUnit, model factories, and parallel test execution. A good test suite gives you confidence to deploy often.",
+      "This guide covers feature tests, factory data, database transactions, parallel testing, and CI pipelines that run your suite on every push."
+    ],
+    "sections": [
+      {
+        "heading": "Feature Tests with Pest",
+        "paragraphs": [
+          "Feature tests exercise your application end to end: HTTP requests, database writes, and responses. Pest's expressive syntax makes tests readable, and Laravel's testing helpers handle authentication and database state.",
+          "Test the happy path and the error path. Verify that invalid input returns 422, unauthorized users get 403, and successful actions persist to the database."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use App\\Models\\Order;\nuse App\\Models\\User;\n\nit('creates an order for an authenticated user', function () {\n    $user = User::factory()->create();\n\n    $response = $this->actingAs($user)->postJson('/api/orders', [\n        'product_id' => 1,\n        'quantity' => 2,\n    ]);\n\n    $response->assertCreated();\n    $this->assertDatabaseHas('orders', [\n        'user_id' => $user->id,\n        'status' => 'pending',\n    ]);\n});"
+        },
+        "bullets": [
+          "Write feature tests for critical user journeys.",
+          "Test both success and validation failure cases.",
+          "Use actingAs() to authenticate test users.",
+          "Assert database state after actions."
+        ]
+      },
+      {
+        "heading": "Database Factories and Seeders",
+        "paragraphs": [
+          "Model factories generate realistic test data with Faker. Define one factory per model and create related models with states and callbacks.",
+          "Use RefreshDatabase in tests so each test starts with a clean database. Wrap tests in database transactions that roll back automatically."
+        ],
+        "bullets": [
+          "Define factories with realistic Faker data.",
+          "Use model states for common variations.",
+          "Use RefreshDatabase for isolated tests.",
+          "Seed only the data each test needs."
+        ]
+      },
+      {
+        "heading": "Parallel Testing for Speed",
+        "paragraphs": [
+          "Laravel's parallel testing runs test suites across multiple processes, cutting suite time from minutes to seconds. It creates a separate database per process and aggregates results at the end.",
+          "Enable parallel testing in phpunit.xml and tune the number of processes to your CPU. Avoid tests that depend on shared external state."
+        ],
+        "code": {
+          "language": "xml",
+          "code": "<phpunit>\n    <extensions>\n        <extension class=\"\\\\NunoMaduro\\\\Laravel\\\\Pest\\\\PestExtension\"/>\n    </extensions>\n    <processes>8</processes>\n</phpunit>"
+        },
+        "bullets": [
+          "Enable parallel testing with the processes setting.",
+          "Each process gets its own test database.",
+          "Avoid shared external state between tests.",
+          "Tune process count to your CI machine CPU."
+        ]
+      },
+      {
+        "heading": "CI Pipelines and Test Coverage",
+        "paragraphs": [
+          "Run your test suite on every push with GitHub Actions, GitLab CI, or Bitbucket Pipelines. Cache composer dependencies and run tests in parallel for fast feedback.",
+          "Track test coverage and require it for new code. High coverage does not guarantee quality, but low coverage guarantees risk."
+        ],
+        "bullets": [
+          "Run tests on every push and pull request.",
+          "Cache composer and npm dependencies in CI.",
+          "Require coverage thresholds for new code.",
+          "Run tests on multiple PHP versions if you support them."
+        ],
+        "callout": {
+          "title": "Tests document behavior",
+          "text": "A well-written test suite is the best documentation for how your application should behave. New developers learn from your tests."
+        }
+      }
+    ],
+    "takeaways": [
+      "Write feature tests for critical user journeys.",
+      "Use factories for realistic, isolated test data.",
+      "Run tests in parallel to keep CI fast.",
+      "Test on every push with a CI pipeline.",
+      "Track coverage and require it for new code."
+    ],
+    "faq": [
+      {
+        "q": "Pest or PHPUnit?",
+        "a": "Both. Laravel supports both, and Pest runs on top of PHPUnit. Choose the syntax your team prefers."
+      },
+      {
+        "q": "How many tests do I need?",
+        "a": "Test every critical user journey and edge case. Coverage matters less than testing the paths that lose money when they break."
+      },
+      {
+        "q": "Does parallel testing slow down locally?",
+        "a": "It can on small machines. Tune process count locally versus in CI based on available CPU."
+      }
+    ],
+    "conclusion": "Testing is not a gate before deployment; it is the foundation that makes deployment safe. Write tests for the paths that matter, run them in parallel, and ship with confidence.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Laravel Queue Workers: Jobs, Batches, and Failed Job Handling",
+    "slug": "laravel-queue-workers-jobs-batches",
+    "keyword": "laravel queue workers jobs",
+    "meta": "Process background work with Laravel queues. Job classes, batches, worker configuration, failed job handling, and monitoring for reliable PHP backends.",
+    "tags": [
+      "Laravel",
+      "Queues",
+      "Jobs",
+      "Batches",
+      "PHP"
+    ],
+    "diagram": {
+      "title": "Laravel queue processing flow",
+      "steps": [
+        "A job is dispatched to a queue connection",
+        "A worker picks up the job from Redis or database",
+        "The job's handle method executes the work",
+        "Success or failure is recorded and monitored"
+      ]
+    },
+    "intro": [
+      "Slow work should never block a web request. Laravel queues let you defer emails, uploads, reports, and webhooks to background workers. Jobs, batches, and failed job handling make background processing reliable.",
+      "This guide covers dispatching jobs, configuring workers, using batches for related work, and handling failures gracefully."
+    ],
+    "sections": [
+      {
+        "heading": "Creating and Dispatching Jobs",
+        "paragraphs": [
+          "Generate a job with php artisan make:job. The job class carries the data it needs and a handle() method that performs the work. Dispatch it with Job::dispatch() or dispatchSync() for immediate execution.",
+          "Chain jobs with then() or dispatch them in a batch when several related jobs must run together."
+        ],
+        "code": {
+          "language": "php",
+          "code": "namespace App\\Jobs;\n\nuse Illuminate\\Bus\\Queueable;\nuse Illuminate\\Contracts\\Queue\\ShouldQueue;\nuse Illuminate\\Foundation\\Bus\\Dispatchable;\nuse Illuminate\\Queue\\InteractsWithQueue;\nuse Illuminate\\Queue\\SerializesModels;\n\nclass ProcessUpload implements ShouldQueue\n{\n    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;\n\n    public function __construct(public string $filePath) {}\n\n    public function handle(): void\n    {\n        // Process the uploaded file\n        storage::put('processed/' . basename($this->filePath), 'done');\n    }\n}"
+        },
+        "bullets": [
+          "Generate jobs with make:job and implement ShouldQueue.",
+          "Dispatch with dispatch() for asynchronous work.",
+          "Serialize models with the SerializesModels trait.",
+          "Chain dependent jobs with then()."
+        ]
+      },
+      {
+        "heading": "Queue Batches for Related Work",
+        "paragraphs": [
+          "Batches group related jobs and let you track progress as a whole. Use batches when importing a CSV, sending a newsletter, or processing multiple uploads.",
+          "Attach completion and failure callbacks to batches so you know when all jobs finish or when some fail."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use Illuminate\\Bus\\Batch;\nuse Illuminate\\Support\\Bus\\Batch;\n\n$batch = Bus::batch([\n    new ProcessUpload($file1),\n    new ProcessUpload($file2),\n    new ProcessUpload($file3),\n])->then(function (Batch $batch) {\n    // All jobs completed successfully\n})->catch(function (Batch $batch, Throwable $e) {\n    // Some jobs failed\n})->finally(function (Batch $batch) {\n    // Run regardless of success or failure\n})->dispatch();"
+        },
+        "bullets": [
+          "Group related jobs into batches for progress tracking.",
+          "Attach then(), catch(), and finally() callbacks.",
+          "Monitor batch progress through the job_batches table.",
+          "Retry failed jobs individually or as a batch."
+        ]
+      },
+      {
+        "heading": "Worker Configuration and Tuning",
+        "paragraphs": [
+          "Run workers with php artisan queue:work. Configure the connection, queue, number of processes, and job timeout. Use --tries to retry failed jobs and --timeout to kill hung jobs.",
+          "Supervise workers with systemd or Supervisor so they restart after crashes. Monitor queue depth so backlogs are visible before they delay users."
+        ],
+        "bullets": [
+          "Run queue:work under a process supervisor.",
+          "Set --tries and --timeout to bound job execution.",
+          "Monitor queue depth and worker count.",
+          "Scale workers horizontally during traffic spikes."
+        ]
+      },
+      {
+        "heading": "Failed Jobs and Retries",
+        "paragraphs": [
+          "Failed jobs are stored in the failed_jobs table. Use php artisan queue:failed-table to create it. Review failed jobs daily and retry them with queue:retry.",
+          "Investigate why jobs fail before retrying blindly. A recurring failure usually indicates a configuration or dependency problem."
+        ],
+        "bullets": [
+          "Create the failed_jobs table with artisan.",
+          "Review failed jobs in the dashboard or CLI.",
+          "Retry failed jobs with queue:retry.",
+          "Fix root causes instead of retrying forever."
+        ],
+        "callout": {
+          "title": "Idempotent jobs are safe to retry",
+          "text": "Design jobs so running them twice causes no harm. Use idempotency keys and check whether work is already done before starting."
+        }
+      }
+    ],
+    "takeaways": [
+      "Create job classes with make:job and ShouldQueue.",
+      "Dispatch slow work with Job::dispatch().",
+      "Group related jobs in batches with callbacks.",
+      "Supervise workers and monitor queue depth.",
+      "Review and retry failed jobs with root-cause analysis."
+    ],
+    "faq": [
+      {
+        "q": "When should I use queues?",
+        "a": "Use queues for any work that is slow, external, or not needed for the immediate response: emails, uploads, reports, webhooks."
+      },
+      {
+        "q": "How many workers should I run?",
+        "a": "Start with one per CPU core per queue, then scale based on queue depth and job latency."
+      },
+      {
+        "q": "What happens if a job fails?",
+        "a": "It is recorded in failed_jobs. You can retry it manually or automatically after fixing the cause."
+      }
+    ],
+    "conclusion": "Queues keep your application responsive by moving slow work to the background. Dispatch jobs, batch related work, supervise workers, and handle failures with care. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Eloquent Performance: Eager Loading, Chunking, and Database Indexes",
+    "slug": "eloquent-performance-eager-loading-indexes",
+    "keyword": "eloquent performance optimization",
+    "meta": "Optimize Laravel Eloquent queries with eager loading, chunking, cursor pagination, and database indexes. Stop N+1 queries and speed up data access.",
+    "tags": [
+      "Laravel",
+      "Eloquent",
+      "Database",
+      "Performance",
+      "PHP"
+    ],
+    "diagram": {
+      "title": "Eloquent query optimization flow",
+      "steps": [
+        "Application queries models through Eloquent",
+        "Relationships trigger lazy loads without eager loading",
+        "Eager loading loads relationships in one query",
+        "Indexes make filtered lookups fast"
+      ]
+    },
+    "intro": [
+      "Eloquent makes database access easy, but it also makes it easy to write slow queries. Lazy loading, missing indexes, and loading too many columns are common performance traps.",
+      "This guide shows how to eager load relationships, chunk large result sets, use cursor pagination, and add the indexes your queries need."
+    ],
+    "sections": [
+      {
+        "heading": "Stop N+1 Queries with Eager Loading",
+        "paragraphs": [
+          "Accessing a relationship inside a loop triggers one query per record unless you eager load. Use with() to load relationships upfront and collapse many queries into one.",
+          "For deeply nested relationships, use dot notation such as with('orders.items.product') to load the whole graph efficiently."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use App\\Models\\Order;\n\n// N+1: one query for orders, then one per order for the customer\n$orders = Order::all();\nforeach ($orders as $order) {\n    echo $order->customer->name;\n}\n\n// Eager load: two queries total\n$orders = Order::with('customer')->get();\nforeach ($orders as $order) {\n    echo $order->customer->name;\n}"
+        },
+        "bullets": [
+          "Use with() to eager load relationships.",
+          "Load nested relationships with dot notation.",
+          "Avoid accessing relationships inside loops without with().",
+          "Check query counts with Telescope or Debugbar."
+        ]
+      },
+      {
+        "heading": "Chunking and Cursor Pagination",
+        "paragraphs": [
+          "For large tables, chunk() processes records in batches so you do not load millions of rows into memory. Cursor pagination scales better than offset pagination for deep pages.",
+          "Use lazy() when you need to stream records one at a time with minimal memory usage."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use App\\Models\\Order;\n\n// Process 1000 orders at a time\nOrder::where('status', 'pending')->chunk(1000, function ($orders) {\n    foreach ($orders as $order) {\n        $order->process();\n    }\n});\n\n// Cursor pagination for deep pages\n$orders = Order::where('status', 'active')->cursorPaginate(50);"
+        },
+        "bullets": [
+          "Use chunk() for large bulk operations.",
+          "Use cursorPaginate() for deep page navigation.",
+          "Use lazy() to stream records with low memory.",
+          "Avoid paginate() with high offsets on large tables."
+        ]
+      },
+      {
+        "heading": "Database Indexes That Matter",
+        "paragraphs": [
+          "Add indexes on foreign keys, columns used in where clauses, and columns used for sorting. Indexes speed up reads but slow down writes, so index only what your queries actually use.",
+          "Use EXPLAIN to inspect query plans and confirm that your indexes are being used. Missing indexes show up as full table scans."
+        ],
+        "bullets": [
+          "Index foreign keys and filtered columns.",
+          "Index columns used in order by clauses.",
+          "Use EXPLAIN to verify index usage.",
+          "Avoid over-indexing write-heavy tables."
+        ],
+        "callout": {
+          "title": "Indexes are not free",
+          "text": "Every index speeds up reads and slows down writes. Measure before adding indexes, especially on high-write tables."
+        }
+      },
+      {
+        "heading": "Select Only the Columns You Need",
+        "paragraphs": [
+          "Selecting * loads every column, including large text and JSON fields you do not need. Use select() to fetch only the columns your view or API actually returns.",
+          "For relationships, use with('relationship:columns') to limit the data loaded for each related model."
+        ],
+        "code": {
+          "language": "php",
+          "code": "use App\\Models\\Order;\n\n// Only the columns the index page needs\n$orders = Order::select('id', 'status', 'created_at')->get();\n\n// Limit columns on eager-loaded relationships\n$orders = Order::with('customer:id,name,email')->get();"
+        },
+        "bullets": [
+          "Select only the columns you need.",
+          "Limit eager-loaded relationship columns.",
+          "Avoid loading large text or JSON fields unnecessarily.",
+          "Review query output in Telescope for excess data."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Eager load relationships with with() to stop N+1 queries.",
+      "Chunk large result sets to protect memory.",
+      "Add indexes on foreign keys and filtered columns.",
+      "Select only the columns you need.",
+      "Verify query plans with EXPLAIN and Telescope."
+    ],
+    "faq": [
+      {
+        "q": "How do I find N+1 queries?",
+        "a": "Use Laravel Telescope or Debugbar to see query counts per request. Repeated similar queries indicate lazy loading."
+      },
+      {
+        "q": "Chunk or cursor paginate?",
+        "a": "Use chunk() for bulk processing and cursor pagination for user-facing deep pages. Offset pagination slows down as the offset grows."
+      },
+      {
+        "q": "Do indexes slow down inserts?",
+        "a": "Yes. Each index adds write overhead, so index only the columns your queries actually filter or sort by."
+      }
+    ],
+    "conclusion": "Eloquent is productive, but productivity without care becomes slowness. Eager load, chunk, index, and select only what you need, and your data layer will stay fast as your application grows.",
+    "category": "laravel-backend",
+    "featured": false
+  },
+  {
+    "title": "Laravel Deployment with Forge, Vapor, and Zero-Downtime Migrations",
+    "slug": "laravel-deployment-forge-vapor-zero-downtime",
+    "keyword": "laravel deployment forge vapor",
+    "meta": "Deploy Laravel applications with Laravel Forge and Laravel Vapor. Zero-downtime migrations, environment configuration, and production deployment pipelines for PHP backends.",
+    "tags": [
+      "Laravel",
+      "Deployment",
+      "Forge",
+      "Vapor",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "Laravel deployment pipeline",
+      "steps": [
+        "Code is pushed to the repository",
+        "CI runs tests and static analysis",
+        "Forge or Vapor provisions and deploys the server",
+        "Migrations run and the new release goes live"
+      ]
+    },
+    "intro": [
+      "Deploying Laravel should be repeatable, safe, and boring. Laravel Forge manages traditional servers, while Laravel Vapor offers serverless deployment on AWS. Both support zero-downtime deployments with migrations, queues, and scheduled tasks.",
+      "This guide compares Forge and Vapor, shows zero-downtime deployment steps, and covers environment configuration and rollback strategies."
+    ],
+    "sections": [
+      {
+        "heading": "Laravel Forge for Traditional Servers",
+        "paragraphs": [
+          "Forge provisions VPS servers, installs PHP, Nginx, MySQL, and Redis, and connects your Git repository. Push to your branch and Forge deploys with zero downtime using symbolic links and a shared storage directory.",
+          "Use Forge's scheduler to run queue workers, migrations, and scheduled tasks. Forge also manages SSL certificates and backups."
+        ],
+        "bullets": [
+          "Provision servers and install the LEMP stack with Forge.",
+          "Connect your Git repository for automatic deployments.",
+          "Use symbolic links for zero-downtime releases.",
+          "Manage SSL, backups, and queues from Forge."
+        ]
+      },
+      {
+        "heading": "Laravel Vapor for Serverless",
+        "paragraphs": [
+          "Vapor deploys Laravel on AWS Lambda and Fargate. You push code, Vapor builds and deploys it, and your application scales automatically. Queues run on SQS, and the database can be Aurora Serverless.",
+          "Vapor removes server management but changes how you handle file storage, long-running jobs, and stateful connections. Use S3 for files and SQS for queues."
+        ],
+        "bullets": [
+          "Deploy Laravel on AWS Lambda with Vapor.",
+          "Store files on S3, not local disk.",
+          "Run queues on SQS with Vapor workers.",
+          "Use Aurora Serverless for the database."
+        ]
+      },
+      {
+        "heading": "Zero-Downtime Migrations",
+        "paragraphs": [
+          "Run migrations during deployment without taking the site offline. Additive migrations such as new columns are safe. Removing columns or renaming tables requires a multi-step deploy so old code keeps working.",
+          "Use Doctrine DBAL for column changes and test migrations on a copy of production data before deploying."
+        ],
+        "bullets": [
+          "Run migrations as part of the deployment script.",
+          "Prefer additive schema changes for zero downtime.",
+          "Use multi-step deploys for removals and renames.",
+          "Test migrations on production-like data first."
+        ],
+        "callout": {
+          "title": "Never drop a column in one deploy",
+          "text": "Old code still references the column. Deprecate it in one deploy, remove references in the next, then drop it in a third."
+        }
+      },
+      {
+        "heading": "Environment Configuration and Rollback",
+        "paragraphs": [
+          "Keep environment variables out of version control. Forge and Vapor both manage .env files securely. Cache configuration with php artisan config:cache for production performance.",
+          "Have a rollback plan ready. Forge keeps previous releases, so you can switch the symbolic link back if a deployment fails."
+        ],
+        "bullets": [
+          "Store secrets in Forge or Vapor, not Git.",
+          "Run config:cache and route:cache in production.",
+          "Keep previous releases available for rollback.",
+          "Test the rollback procedure before you need it."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Deploy with Forge for servers or Vapor for serverless.",
+      "Run zero-downtime migrations with symbolic links.",
+      "Cache configuration and routes for production speed.",
+      "Keep rollback plans and previous releases ready.",
+      "Use S3 and SQS on Vapor for storage and queues."
+    ],
+    "faq": [
+      {
+        "q": "Forge or Vapor?",
+        "a": "Choose Forge if you want control over traditional servers. Choose Vapor if you want serverless scaling on AWS without managing servers."
+      },
+      {
+        "q": "Can I run migrations with zero downtime?",
+        "a": "Yes, for additive changes. Removals require multi-step deploys so old code does not break."
+      },
+      {
+        "q": "Where should I store uploaded files?",
+        "a": "Never on local disk with multiple servers. Use S3 with Vapor or a shared network volume with Forge."
+      }
+    ],
+    "conclusion": "Deployment should be routine, not heroic. With Forge or Vapor, zero-downtime migrations, and a rollback plan, you can ship Laravel updates safely and often. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "laravel-backend",
+    "featured": false
+  }
+]

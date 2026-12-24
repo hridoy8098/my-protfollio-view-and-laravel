@@ -1,0 +1,832 @@
+[
+  {
+    "title": "Developer Experience: Inner Loop, Tooling, and Onboarding",
+    "slug": "developer-experience-inner-loop-tooling",
+    "keyword": "developer experience inner loop",
+    "meta": "Improve developer experience: fast inner loops, local tooling, documentation, and onboarding. Make shipping code pleasant and productive.",
+    "tags": [
+      "Developer Experience",
+      "Productivity",
+      "Tooling",
+      "Onboarding",
+      "Engineering"
+    ],
+    "diagram": {
+      "title": "Developer inner loop",
+      "steps": [
+        "Developer writes code locally",
+        "Tests run automatically on save",
+        "Changes reload in the running app instantly",
+        "Developer verifies and commits in seconds"
+      ]
+    },
+    "intro": [
+      "Developer experience (DX) is how easy and pleasant it is to write, test, and ship code. Fast feedback loops, good tooling, and clear documentation determine whether a team ships weekly or quarterly.",
+      "This guide covers the inner loop, local development tooling, documentation standards, and onboarding that make engineering teams effective."
+    ],
+    "sections": [
+      {
+        "heading": "The Inner Loop",
+        "paragraphs": [
+          "The inner loop is the cycle of writing code, running tests, and seeing results. When it takes seconds, developers stay in flow. When it takes minutes, they get distracted.",
+          "Optimize test startup, use hot reloading, and run only affected tests to keep the loop under ten seconds."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1."
+        }
+      },
+      {
+        "heading": "Local Development Tooling",
+        "paragraphs": [
+          "Invest in local tooling: language servers, linters, formatters, and debuggers that run inside the editor. Consistent formatting removes style debates from code review.",
+          "Use pre-commit hooks to catch issues before code reaches CI, but keep hooks fast."
+        ]
+      },
+      {
+        "heading": "Documentation as Code",
+        "paragraphs": [
+          "Good documentation is discoverable, accurate, and versioned with code. Use READMEs, architecture decision records, and inline comments sparingly but effectively.",
+          "Treat documentation changes like code changes: review them in pull requests."
+        ]
+      },
+      {
+        "heading": "Onboarding New Developers",
+        "paragraphs": [
+          "Onboarding should take hours, not days. A new developer should clone the repo, run one setup command, and deploy a change to staging on day one.",
+          "Automate environment setup with scripts, dev containers, or Nix."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Keep the inner loop under ten seconds.",
+      "Invest in local tooling and editor integration.",
+      "Treat documentation as versioned code.",
+      "Automate onboarding with one-command setup."
+    ],
+    "faq": [
+      {
+        "q": "What is the inner loop?",
+        "a": "The cycle of writing code, running tests, and seeing results. Fast inner loops keep developers in flow."
+      },
+      {
+        "q": "Do pre-commit hooks slow down commits?",
+        "a": "Only if they run heavy checks. Keep hooks fast and move slow checks to CI."
+      },
+      {
+        "q": "How do I measure DX?",
+        "a": "Track inner loop time, onboarding time, build times, and developer satisfaction surveys."
+      }
+    ],
+    "conclusion": "Great developer experience is a force multiplier. Optimize the inner loop, invest in tooling, document decisions, and onboard developers fast. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": true
+  },
+  {
+    "title": "Monorepos with Turborepo: Shared Code and Efficient Builds",
+    "slug": "monorepos-turborepo-shared-code-builds",
+    "keyword": "monorepo turborepo",
+    "meta": "Manage monorepos with Turborepo: shared packages, remote caching, task pipelines, and incremental builds for TypeScript and JavaScript teams.",
+    "tags": [
+      "Monorepo",
+      "Turborepo",
+      "TypeScript",
+      "Build Tools",
+      "Developer Tools"
+    ],
+    "diagram": {
+      "title": "Turborepo monorepo task pipeline",
+      "steps": [
+        "Developer changes code in one package",
+        "Turborepo determines affected tasks",
+        "Tasks run with remote cache hits where possible",
+        "Only changed packages are rebuilt and deployed"
+      ]
+    },
+    "intro": [
+      "Monorepos keep multiple projects in one repository, making shared code and atomic changes easy. Turborepo makes monorepos fast with intelligent task scheduling and remote caching.",
+      "This guide covers Turborepo setup, task pipelines, remote caching, and patterns for sharing code across packages."
+    ],
+    "sections": [
+      {
+        "heading": "Why Monorepos",
+        "paragraphs": [
+          "Monorepos let teams share types, utilities, and components across projects. Atomic refactors touch every consumer in one pull request.",
+          "The downside is build time. Turborepo helps by running only affected tasks."
+        ]
+      },
+      {
+        "heading": "Task Pipelines",
+        "paragraphs": [
+          "Configure turbo.json with task pipelines. Define which tasks depend on others and their outputs.",
+          "Turborepo skips tasks whose inputs have not changed, using caching."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Remote Caching",
+        "paragraphs": [
+          "Remote caching shares build results across team members and CI. When a teammate builds, you get the result from cache.",
+          "Connect to Vercel Remote Cache, GitHub Actions cache, or self-hosted cache."
+        ]
+      },
+      {
+        "heading": "Shared Packages and Type Safety",
+        "paragraphs": [
+          "Create shared packages for UI components, types, and utilities. Export TypeScript types so consuming apps get full type safety.",
+          "Use project references and exports maps so consumers import only what they need."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use monorepos for shared code and atomic changes.",
+      "Configure Turborepo task pipelines for correct ordering.",
+      "Enable remote caching for team-wide speed.",
+      "Share typed packages across applications."
+    ],
+    "faq": [
+      {
+        "q": "Is a monorepo right for my team?",
+        "a": "Monorepos suit teams with shared code and frequent cross-project changes."
+      },
+      {
+        "q": "Does Turborepo replace my build tool?",
+        "a": "No. Turborepo orchestrates your existing tools and caches their results."
+      },
+      {
+        "q": "How does remote caching work?",
+        "a": "Build outputs are stored keyed by input hashes; same inputs retrieve from cache."
+      }
+    ],
+    "conclusion": "Monorepos scale collaboration when builds stay fast. Turborepo gives task orchestration, remote caching, and shared packages. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "VS Code Extensions for Developer Productivity",
+    "slug": "vscode-extensions-developer-productivity",
+    "keyword": "vscode extensions productivity",
+    "meta": "Boost productivity with VS Code extensions: language support, debugging, formatting, testing, and remote development for faster coding.",
+    "tags": [
+      "VS Code",
+      "Developer Tools",
+      "Productivity",
+      "Extensions",
+      "Editor"
+    ],
+    "diagram": {
+      "title": "VS Code extension flow",
+      "steps": [
+        "Install extensions from the marketplace",
+        "Configure extensions in settings.json",
+        "Extensions provide language features and tools",
+        "Developer works faster with integrated features"
+      ]
+    },
+    "intro": [
+      "VS Code extensions extend the editor with language support, debugging, linting, formatting, and remote development features.",
+      "This guide covers essential VS Code extensions, configuration, and workflows that make coding faster and more enjoyable."
+    ],
+    "sections": [
+      {
+        "heading": "Language Support",
+        "paragraphs": [
+          "Install language extensions for IntelliSense, linting, and debugging. Official Microsoft extensions support most major languages.",
+          "Configure language-specific settings in settings.json per workspace."
+        ]
+      },
+      {
+        "heading": "Debugging",
+        "paragraphs": [
+          "Use the VS Code debugger with launch configurations for your language. Set breakpoints, inspect variables, and step through code.",
+          "Attach to running processes for remote debugging."
+        ]
+      },
+      {
+        "heading": "Formatting and Linting",
+        "paragraphs": [
+          "Use extensions like Prettier, ESLint, and black to format and lint code on save. Consistent style reduces review comments.",
+          "Enable format on save in settings.json."
+        ]
+      },
+      {
+        "heading": "Remote Development",
+        "paragraphs": [
+          "The Remote Development extensions let you code in containers, WSL, or SSH machines as if local.",
+          "Keep your development environment consistent across team members."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Install language extensions for IntelliSense.",
+      "Use the debugger with launch configurations.",
+      "Format and lint code on save.",
+      "Develop in remote containers for consistency."
+    ],
+    "faq": [
+      {
+        "q": "Do extensions slow down VS Code?",
+        "a": "Too many extensions can slow startup. Install only what you need."
+      },
+      {
+        "q": "Can I sync extensions across machines?",
+        "a": "Yes. Use Settings Sync or a extensions.json to share your extension list."
+      },
+      {
+        "q": "Are extensions secure?",
+        "a": "Review extension publishers and permissions. Install from trusted sources."
+      }
+    ],
+    "conclusion": "VS Code extensions turn a good editor into a powerful IDE. Configure language support, debugging, formatting, and remote development for speed. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Git Advanced Workflows for Teams",
+    "slug": "git-advanced-workflows-teams",
+    "keyword": "git advanced workflows",
+    "meta": "Master Git workflows for teams: feature branches, pull requests, rebasing, squashing, and release management for clean history.",
+    "tags": [
+      "Git",
+      "Version Control",
+      "Developer Tools",
+      "Collaboration",
+      "Engineering"
+    ],
+    "diagram": {
+      "title": "Git feature branch workflow",
+      "steps": [
+        "Create a feature branch from main",
+        "Commit changes on the feature branch",
+        "Open a pull request for review",
+        "Merge to main after approval"
+      ]
+    },
+    "intro": [
+      "Git is the foundation of team collaboration. Advanced workflows keep history clean, make reviews effective, and reduce merge conflicts.",
+      "This guide covers feature branches, pull requests, rebasing, squashing, signing commits, and release management. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Feature Branches",
+        "paragraphs": [
+          "Create a branch for each feature or fix. Keep branches short-lived and focused on one change.",
+          "Name branches descriptively: feature/..., fix/..., hotfix/...."
+        ]
+      },
+      {
+        "heading": "Pull Requests and Review",
+        "paragraphs": [
+          "Open pull requests for peer review before merging. Use draft PRs for early feedback.",
+          "Require approvals and passing CI before merging to main."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Rebasing and Squashing",
+        "paragraphs": [
+          "Rebase feature branches onto main to keep history linear. Squash small fixup commits before merging.",
+          "Avoid rebasing shared branches to prevent history rewriting issues for teammates."
+        ]
+      },
+      {
+        "heading": "Signing and Releases",
+        "paragraphs": [
+          "Sign commits with GPG to verify authorship. Use signed tags for releases.",
+          "Follow semantic versioning and maintain a changelog."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use short-lived feature branches for each change.",
+      "Require pull request review before merging.",
+      "Rebase to keep history linear.",
+      "Sign commits and tag releases."
+    ],
+    "faq": [
+      {
+        "q": "Merge or rebase?",
+        "a": "Merge preserves history; rebase keeps it linear. Rebase feature branches, merge main into feature when needed."
+      },
+      {
+        "q": "How long should a feature branch live?",
+        "a": "Hours to days. Long-lived branches cause merge conflicts and integration delays."
+      },
+      {
+        "q": "Should I sign commits?",
+        "a": "Signing verifies authorship and is required by some organizations and platforms."
+      }
+    ],
+    "conclusion": "Git advanced workflows keep team collaboration clean. Use feature branches, require reviews, rebase for linear history, and sign your commits. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Code Review Best Practices",
+    "slug": "code-review-best-practices",
+    "keyword": "code review best practices",
+    "meta": "Conduct effective code reviews: checklist, feedback tone, automation, and turnaround time to improve quality and share knowledge.",
+    "tags": [
+      "Code Review",
+      "Developer Tools",
+      "Collaboration",
+      "Engineering",
+      "Quality"
+    ],
+    "diagram": {
+      "title": "Code review flow",
+      "steps": [
+        "Author opens a pull request",
+        "Reviewers examine code and tests",
+        "Reviewers leave feedback and request changes",
+        "Author addresses feedback and merges"
+      ]
+    },
+    "intro": [
+      "Code reviews improve quality, catch bugs, and share knowledge across teams. Effective reviews are timely, respectful, and focused on what matters.",
+      "This guide covers review checklists, feedback practices, automation, turnaround time, and reviewing for security and performance."
+    ],
+    "sections": [
+      {
+        "heading": "Review Checklist",
+        "paragraphs": [
+          "Check correctness, edge cases, error handling, and tests. Verify the change solves the stated problem.",
+          "Review security, performance, and accessibility where relevant."
+        ]
+      },
+      {
+        "heading": "Feedback Tone",
+        "paragraphs": [
+          "Give specific, actionable, and kind feedback. Focus on the code, not the author.",
+          "Use questions to prompt thinking rather than commands."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Automation",
+        "paragraphs": [
+          "Use linters, formatters, and CI to catch trivial issues automatically. Reviews should focus on design and logic.",
+          "Require green checks before human review begins."
+        ]
+      },
+      {
+        "heading": "Turnaround Time",
+        "paragraphs": [
+          "Respond to reviews promptly to avoid blocking teammates. Set team expectations for review SLAs.",
+          "Keep pull requests small so they are quick to review."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Check correctness, tests, and edge cases.",
+      "Give specific, kind, actionable feedback.",
+      "Automate trivial issues with linters and CI.",
+      "Review promptly and keep pull requests small."
+    ],
+    "faq": [
+      {
+        "q": "How long should a review take?",
+        "a": "Aim to respond within one business day for small pull requests."
+      },
+      {
+        "q": "Should I review tests?",
+        "a": "Yes. Tests are part of the change and must be reviewed for correctness and coverage."
+      },
+      {
+        "q": "What if reviewers disagree?",
+        "a": "Discuss openly, refer to team standards, and involve a lead if needed to decide."
+      }
+    ],
+    "conclusion": "Effective code reviews improve quality and share knowledge. Use checklists, give kind feedback, automate trivia, and review promptly. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Local Development Environments: Containers and Dev Containers",
+    "slug": "local-development-environments-containers",
+    "keyword": "local development environment containers",
+    "meta": "Create reproducible local development environments with Docker and dev containers: consistent tools, dependencies, and services for every developer.",
+    "tags": [
+      "Local Development",
+      "Containers",
+      "Dev Containers",
+      "Docker",
+      "Developer Tools"
+    ],
+    "diagram": {
+      "title": "Dev container setup flow",
+      "steps": [
+        "Define a devcontainer.json",
+        "Build the container with tools and dependencies",
+        "VS Code attaches to the container",
+        "Developer codes in a consistent environment"
+      ]
+    },
+    "intro": [
+      "Reproducible local development environments eliminate 'works on my machine' problems. Docker and dev containers give every developer the same tools, dependencies, and services.",
+      "This guide covers Dockerfiles, devcontainer.json, Docker Compose for services, and team environment standardization. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Dockerfiles for Dev Environments",
+        "paragraphs": [
+          "Write a Dockerfile that installs your language runtime, tools, and dependencies. Use it as the base for dev containers.",
+          "Pin versions for reproducibility across team members."
+        ]
+      },
+      {
+        "heading": "devcontainer.json",
+        "paragraphs": [
+          "devcontainer.json tells VS Code how to build and attach to the container. Specify the Dockerfile, extensions, and port forwarding.",
+          "Share devcontainer.json in the repository so everyone uses the same environment."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Services with Docker Compose",
+        "paragraphs": [
+          "Use docker-compose to run databases, caches, and message queues alongside your dev container.",
+          "Mount source code into the container for hot-reloading."
+        ]
+      },
+      {
+        "heading": "Team Standardization",
+        "paragraphs": [
+          "Commit dev container config to version control. New developers get a working environment with one click.",
+          "Update the config as tools change, and everyone gets the update together."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use Dockerfiles for reproducible toolchains.",
+      "Share devcontainer.json in version control.",
+      "Run services with Docker Compose.",
+      "Standardize environments across the team."
+    ],
+    "faq": [
+      {
+        "q": "Do dev containers hurt performance?",
+        "a": "Minimal overhead on modern systems. The benefit of consistency outweighs the cost."
+      },
+      {
+        "q": "Can I use dev containers without VS Code?",
+        "a": "Yes. dev containers are based on open specifications and work with other tools."
+      },
+      {
+        "q": "What goes in the container vs on the host?",
+        "a": "Tools and dependencies in the container; source code can be mounted from the host."
+      }
+    ],
+    "conclusion": "Reproducible local environments remove friction. Use Docker, dev containers, and Compose to give every developer the same setup. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "API Design with OpenAPI and REST",
+    "slug": "api-design-openapi-rest",
+    "keyword": "api design openapi rest",
+    "meta": "Design web APIs with OpenAPI and REST: resources, endpoints, status codes, versioning, and documentation for usable developer APIs.",
+    "tags": [
+      "API Design",
+      "OpenAPI",
+      "REST",
+      "Developer Tools",
+      "Web Development"
+    ],
+    "diagram": {
+      "title": "API design flow",
+      "steps": [
+        "Define resources and endpoints",
+        "Write an OpenAPI specification",
+        "Generate server stubs and client SDKs",
+        "Publish documentation for consumers"
+      ]
+    },
+    "intro": [
+      "Well-designed APIs are easy to use, understand, and maintain. OpenAPI provides a machine-readable specification for REST APIs.",
+      "This guide covers REST principles, OpenAPI spec design, status codes, versioning, and generating docs and SDKs."
+    ],
+    "sections": [
+      {
+        "heading": "REST Principles",
+        "paragraphs": [
+          "Model resources as URLs and use HTTP methods (GET, POST, PUT, DELETE) consistently. Use status codes to indicate outcomes.",
+          "Keep APIs stateless between requests for scalability."
+        ]
+      },
+      {
+        "heading": "OpenAPI Specification",
+        "paragraphs": [
+          "Write an OpenAPI (formerly Swagger) spec to define endpoints, parameters, responses, and authentication.",
+          "Use the spec as the single source of truth for your API."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Versioning",
+        "paragraphs": [
+          "Version APIs in the URL path (/v1/) or via headers. Avoid breaking changes in published versions.",
+          "Deprecate old versions with clear timelines and migration paths."
+        ]
+      },
+      {
+        "heading": "Documentation and SDKs",
+        "paragraphs": [
+          "Generate interactive documentation from the OpenAPI spec with Swagger UI or Redoc.",
+          "Generate client SDKs in multiple languages so consumers integrate quickly."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Model resources with REST conventions.",
+      "Write an OpenAPI spec as the source of truth.",
+      "Version APIs and avoid breaking changes.",
+      "Generate docs and SDKs from the spec."
+    ],
+    "faq": [
+      {
+        "q": "REST or GraphQL?",
+        "a": "Use REST for simple resource-based APIs. Use GraphQL when clients need flexible, nested data fetching."
+      },
+      {
+        "q": "Should I version my API?",
+        "a": "Yes. Versioning lets you evolve the API without breaking existing consumers."
+      },
+      {
+        "q": "What status codes should I use?",
+        "a": "Use 200, 201, 204 for success; 400, 401, 403, 404 for client errors; 500 for server errors."
+      }
+    ],
+    "conclusion": "Well-designed APIs are a product. Use REST conventions, OpenAPI specs, versioning, and generated docs to build APIs developers love. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Documentation as Code for Engineering Teams",
+    "slug": "documentation-as-code-engineering-teams",
+    "keyword": "documentation as code",
+    "meta": "Treat documentation as code: write in Markdown, store in Git, review in pull requests, and publish automatically for current docs.",
+    "tags": [
+      "Documentation",
+      "Developer Tools",
+      "Engineering",
+      "Knowledge Sharing",
+      "Process"
+    ],
+    "diagram": {
+      "title": "Documentation as code flow",
+      "steps": [
+        "Write docs in Markdown in the repo",
+        "Docs are reviewed in pull requests",
+        "Docs are built and published on change",
+        "Team reads current, versioned docs"
+      ]
+    },
+    "intro": [
+      "Documentation as code treats docs with the same rigor as software: versioned, reviewed, tested, and deployed automatically.",
+      "This guide covers writing docs in Markdown, storing in Git, reviewing via pull requests, and publishing with static site generators."
+    ],
+    "sections": [
+      {
+        "heading": "Writing in Markdown",
+        "paragraphs": [
+          "Write documentation in Markdown for simplicity and portability. Use headings, lists, code blocks, and tables.",
+          "Keep docs close to the code they describe (e.g., /docs or README files)."
+        ]
+      },
+      {
+        "heading": "Version Control and Review",
+        "paragraphs": [
+          "Store docs in Git alongside code. Review doc changes in pull requests like code changes.",
+          "Require doc updates when behavior changes."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Automated Publishing",
+        "paragraphs": [
+          "Use static site generators (MkDocs, Docusaurus, Hugo) to build docs from Markdown.",
+          "Publish automatically on merge to keep docs current."
+        ]
+      },
+      {
+        "heading": "Keeping Docs Current",
+        "paragraphs": [
+          "Assign doc ownership and review docs quarterly. Remove outdated docs rather than leaving them.",
+          "Make docs part of the definition of done for features."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Write docs in Markdown near the code.",
+      "Review doc changes in pull requests.",
+      "Publish docs automatically from the repo.",
+      "Review and prune docs regularly."
+    ],
+    "faq": [
+      {
+        "q": "Where should docs live?",
+        "a": "In the same repository as the code, in /docs or near relevant source files."
+      },
+      {
+        "q": "How do I keep docs up to date?",
+        "a": "Require doc updates in PRs and review docs on a regular cadence."
+      },
+      {
+        "q": "Which tool should I use?",
+        "a": "MkDocs, Docusaurus, or Hugo are popular static site generators for docs."
+      }
+    ],
+    "conclusion": "Documentation as code makes docs reliable and current. Write in Markdown, review in pull requests, publish automatically, and treat docs like code. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Developer Onboarding: From Clone to First Deploy",
+    "slug": "developer-onboarding-clone-first-deploy",
+    "keyword": "developer onboarding",
+    "meta": "Design developer onboarding: one-command setup, documentation, mentorship, and first deploy to get new hires productive quickly.",
+    "tags": [
+      "Developer Onboarding",
+      "Engineering",
+      "Productivity",
+      "Process",
+      "Developer Tools"
+    ],
+    "diagram": {
+      "title": "Developer onboarding flow",
+      "steps": [
+        "New hire clones the repository",
+        "Runs one-command setup",
+        "Completes onboarding tasks and tutorials",
+        "Deploys first change to staging"
+      ]
+    },
+    "intro": [
+      "Great onboarding gets new developers productive fast. One-command setup, clear docs, mentorship, and a first deploy build confidence and reduce time-to-contribution.",
+      "This guide covers onboarding checklists, environment setup, documentation, mentorship, and measuring onboarding success. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "One-Command Setup",
+        "paragraphs": [
+          "Provide a setup script or dev container that installs dependencies, configures environment, and starts services.",
+          "New hires should run one command and have a working environment."
+        ]
+      },
+      {
+        "heading": "Onboarding Checklist",
+        "paragraphs": [
+          "Use a checklist covering accounts, access, repos, tools, and tutorials. Track progress visibly.",
+          "Include security setup: MFA, password managers, access requests."
+        ]
+      },
+      {
+        "heading": "Mentorship and Pairing",
+        "paragraphs": [
+          "Assign a mentor or buddy for the first weeks. Pair on the first few tasks to transfer context.",
+          "Schedule regular check-ins to answer questions and unblock."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "First Deploy",
+        "paragraphs": [
+          "Goal: new hire deploys a small, safe change to staging on day one or two.",
+          "A first deploy builds confidence and validates the full pipeline."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Provide one-command environment setup.",
+      "Use an onboarding checklist for access and tools.",
+      "Assign mentors and pair on first tasks.",
+      "Enable a first deploy to staging quickly."
+    ],
+    "faq": [
+      {
+        "q": "How long should onboarding take?",
+        "a": "Days to a week for productivity; weeks to months for full context."
+      },
+      {
+        "q": "Should onboarding be documented?",
+        "a": "Yes. Document the process so it is repeatable and improvable."
+      },
+      {
+        "q": "How do I measure onboarding success?",
+        "a": "Track time-to-first-deploy, time-to-first-commit, and new hire satisfaction."
+      }
+    ],
+    "conclusion": "Great onboarding gets developers shipping fast. Automate setup, use checklists, assign mentors, and enable a first deploy quickly. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  },
+  {
+    "title": "Engineering Metrics: DORA and Delivery Performance",
+    "slug": "engineering-metrics-dora-delivery-performance",
+    "keyword": "engineering metrics DORA",
+    "meta": "Measure engineering performance with DORA metrics: deployment frequency, lead time, change failure rate, and time to restore service.",
+    "tags": [
+      "Engineering Metrics",
+      "DORA",
+      "DevOps",
+      "Delivery Performance",
+      "Engineering"
+    ],
+    "diagram": {
+      "title": "DORA metrics flow",
+      "steps": [
+        "Track deployments and incidents",
+        "Measure lead time and failure rate",
+        "Calculate time to restore service",
+        "Improve based on metric trends"
+      ]
+    },
+    "intro": [
+      "DORA metrics (deployment frequency, lead time for changes, change failure rate, time to restore service) measure software delivery performance.",
+      "This guide covers each DORA metric, how to measure them, and how to use them to improve engineering performance."
+    ],
+    "sections": [
+      {
+        "heading": "Deployment Frequency",
+        "paragraphs": [
+          "How often an organization deploys to production. Elite teams deploy on demand, multiple times per day.",
+          "Increase frequency by smaller changes and automated pipelines."
+        ]
+      },
+      {
+        "heading": "Lead Time for Changes",
+        "paragraphs": [
+          "Time from commit to production. Short lead times indicate an efficient pipeline and small batches.",
+          "Reduce lead time with automation, trunk-based development, and fast tests."
+        ]
+      },
+      {
+        "heading": "Change Failure Rate",
+        "paragraphs": [
+          "Percentage of deployments causing incidents or remediation. Lower rates indicate better testing and review.",
+          "Reduce failures with automated testing, code review, and gradual rollouts."
+        ]
+      },
+      {
+        "heading": "Time to Restore Service",
+        "paragraphs": [
+          "Time to recover from a production incident. Fast recovery indicates strong observability and incident response.",
+          "Improve with runbooks, on-call rotation, and rollback capability."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Measure deployment frequency and lead time.",
+      "Track change failure rate and MTTR.",
+      "Use metrics to identify bottlenecks.",
+      "Improve continuously with data."
+    ],
+    "faq": [
+      {
+        "q": "What are DORA metrics?",
+        "a": "Four metrics that measure software delivery performance: deployment frequency, lead time, change failure rate, MTTR."
+      },
+      {
+        "q": "Do DORA metrics apply to all teams?",
+        "a": "Yes, though targets vary by domain and regulatory environment."
+      },
+      {
+        "q": "How do I improve DORA metrics?",
+        "a": "Automate testing and deployment, reduce batch size, and strengthen observability and incident response."
+      }
+    ],
+    "conclusion": "DORA metrics turn delivery performance into measurable data. Track the four metrics, find bottlenecks, and improve continuously. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "developer-tools-dx",
+    "featured": false
+  }
+]

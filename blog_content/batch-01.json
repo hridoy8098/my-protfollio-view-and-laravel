@@ -1,0 +1,1069 @@
+[
+  {
+    "title": "Building Production-Ready AI Agents with LangGraph: A Complete Guide",
+    "slug": "building-production-ready-ai-agents-langgraph",
+    "category": "ai-ml",
+    "keyword": "langgraph ai agents tutorial",
+    "meta": "Learn how to build production-ready AI agents with LangGraph: StateGraph design, tools, checkpointing, human approval, streaming, and FastAPI deployment.",
+    "tags": ["LangGraph", "AI Agents", "Python", "FastAPI", "LLM"],
+    "featured": true,
+    "diagram": {
+      "title": "Production LangGraph agent lifecycle",
+      "steps": [
+        "Receive and validate the user request",
+        "Load prior state from the checkpointer",
+        "Route to a model node or tool node",
+        "Pause for approval before risky tool calls",
+        "Persist state and stream the final response"
+      ],
+      "alt": "Diagram of a production LangGraph agent moving through request validation, checkpoint loading, model and tool routing, approval, and streaming"
+    },
+    "intro": [
+      "A demo agent usually looks like a single prompt with a tool loop bolted on. That works until a user retries a failed request, a tool times out, or someone asks the agent to delete an important record. Production agents need explicit state, resumable execution, bounded loops, and a clear place to insert human judgment. LangGraph gives you those primitives without hiding the control flow inside an opaque chain.",
+      "This guide walks through the architecture I use for production LangGraph agents: a typed shared state, small nodes, conditional routing, persistent checkpoints, approval gates for sensitive tools, and a FastAPI service that streams progress to the frontend. Every pattern here maps to a concrete failure mode you will meet after launch."
+    ],
+    "sections": [
+      {
+        "heading": "What Is LangGraph and Why Agents Need Graph State",
+        "paragraphs": [
+          "LangGraph is a low-level orchestration library for stateful, long-running AI workflows. Instead of describing an agent as one prompt that loops until it decides to stop, you describe it as a graph: nodes do work, edges decide what happens next, and a shared state object carries everything between steps. The graph can loop, branch, pause, and resume from a checkpoint.",
+          "That structure matters because real agents are not linear. A research agent may need to search, evaluate what it found, search again with a better query, and then write an answer. A support agent may need to classify a ticket, look up an order, and only then choose between replying or escalating. Graph state makes those transitions inspectable and testable."
+        ],
+        "bullets": [
+          "Nodes are ordinary Python functions or runnables that read state and return updates.",
+          "Edges can be fixed or conditional, which is how you build retries, branches, and bounded loops.",
+          "A typed state schema keeps messages, tool results, counters, and user context in one explicit contract.",
+          "Checkpointers persist state after every step so interrupted runs can resume instead of starting over."
+        ],
+        "callout": {
+          "title": "Start with the smallest graph",
+          "text": "Begin with two nodes: a model node and a tool node. Add a planner, critic, or router only when a real failure in testing proves you need it."
+        }
+      },
+      {
+        "heading": "Designing the Agent State and Graph",
+        "paragraphs": [
+          "Define the state before you write any node. Keep it small, serializable, and typed. Messages should use LangGraph's message reducer so multiple updates append cleanly, while counters and flags use simple replacement semantics. I also store an explicit step counter and a request identifier so every log line and checkpoint can be tied back to one user turn.",
+          "The graph below wires a model node to a tool node with a conditional edge. If the model requests a tool call the graph routes to tools and comes back to the model; when no tool call remains, it routes to the end. This is the core ReAct loop, but now each hop is visible and can be bounded."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from typing import Annotated, Literal, TypedDict\nfrom langgraph.graph import StateGraph, START, END\nfrom langgraph.graph.message import add_messages\nfrom langgraph.prebuilt import ToolNode\n\nclass AgentState(TypedDict):\n    messages: Annotated[list, add_messages]\n    steps: int\n    approved: bool\n\nasync def call_model(state: AgentState):\n    response = await llm_with_tools.ainvoke(state[\"messages\"])\n    return {\"messages\": [response], \"steps\": state[\"steps\"] + 1}\n\ndef route(state: AgentState) -> Literal[\"tools\", \"__end__\"]:\n    last = state[\"messages\"][-1]\n    if getattr(last, \"tool_calls\", None) and state[\"steps\"] < 12:\n        return \"tools\"\n    return \"__end__\"\n\nbuilder = StateGraph(AgentState)\nbuilder.add_node(\"model\", call_model)\nbuilder.add_node(\"tools\", ToolNode(tools))\nbuilder.add_edge(START, \"model\")\nbuilder.add_conditional_edges(\"model\", route, {\"tools\": \"tools\", \"__end__\": END})\nbuilder.add_edge(\"tools\", \"model\")\ngraph = builder.compile()"
+        }
+      },
+      {
+        "heading": "Tools, Checkpointing, and Human Approval",
+        "paragraphs": [
+          "Tools are where an agent stops being a text generator and starts changing the world. Give each tool a narrow job, a validated argument schema, and an explicit risk level. Read-only tools such as search or order lookup can run automatically. Tools that send money, change permissions, publish content, or delete data should pause the graph and wait for a human decision.",
+          "Checkpointing is what makes that pause possible. Compile the graph with a persistent checkpointer and pass a thread ID on every invocation. LangGraph saves the state after each node, so an approval that arrives ten minutes later resumes at exactly the next step. In production I use Postgres for durable checkpoints and keep the thread ID tied to the conversation, not to a browser session.",
+          "Approval gates should interrupt before execution, not after. When a sensitive tool call appears, the graph emits an interrupt containing the tool name, arguments, requesting user, and a short explanation. Your API stores a pending approval record, the UI shows it to an operator, and resuming the graph supplies the decision as structured data."
+        ],
+        "bullets": [
+          "Use a small allowlist of tools per agent instead of exposing an entire API surface.",
+          "Set a hard recursion limit and a step budget in state so a confused model cannot loop forever.",
+          "Treat tool output as untrusted text and cap its size before adding it back to the message history.",
+          "Store idempotency keys with write tools so an approved retry does not create duplicate actions."
+        ],
+        "callout": {
+          "title": "Approval is a product feature",
+          "text": "Show reviewers the exact arguments and expected effect of a pending action. A bare approve button without context trains people to click through risk."
+        }
+      },
+      {
+        "heading": "Deploying and Operating the Agent in Production",
+        "paragraphs": [
+          "Expose the compiled graph through a small API service, usually FastAPI. The request handler validates input, resolves the user and thread, and calls the graph with a config carrying the thread ID and recursion limit. For long runs, stream events back to the client so the interface can show tool activity and partial answers rather than a spinner.",
+          "The code below is the shape I use for a streaming endpoint. It forwards token chunks and custom progress events over server-sent events. The browser never talks to the model provider directly, and the backend remains the only place that knows about prompts, tools, and credentials."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from fastapi import FastAPI\nfrom fastapi.responses import StreamingResponse\n\napp = FastAPI()\n\n@app.post(\"/agent/stream\")\nasync def stream_agent(payload: ChatRequest, user=Depends(current_user)):\n    config = {\"configurable\": {\"thread_id\": payload.thread_id}, \"recursion_limit\": 15}\n    async def events():\n        async for mode, chunk in graph.astream(\n            {\"messages\": [(\"user\", payload.message)], \"steps\": 0, \"approved\": False},\n            config=config,\n            stream_mode=[\"messages\", \"updates\"],\n        ):\n            yield encode_sse(mode, chunk)\n        yield \"data: [DONE]\\n\\n\"\n\n    return StreamingResponse(events(), media_type=\"text/event-stream\")"
+        },
+        "bullets": [
+          "Trace every node, tool call, latency, token count, model name, and prompt version per thread.",
+          "Build a regression suite of real requests and tool-call assertions before every prompt or model change.",
+          "Add per-user quotas and token budgets at the API layer, not inside the prompt.",
+          "Run synthetic monitors for critical tools and alert on error rate and p95 latency, not only on crashes."
+        ],
+        "callout": {
+          "title": "Make rollbacks boring",
+          "text": "Keep prompts and graph versions in source control, tag them per release, and record the version on every checkpoint so you can replay a bad run."
+        }
+      }
+    ],
+    "takeaways": [
+      "Model agents as explicit graphs with typed state so loops, branches, and retries are inspectable.",
+      "Use persistent checkpointers and thread IDs to make long-running work resumable across requests and deploys.",
+      "Gate every high-risk tool call with structured human approval and idempotent execution.",
+      "Operate the agent like any backend service with tracing, budgets, evaluation suites, and versioned prompts."
+    ],
+    "faq": [
+      {
+        "q": "Is LangGraph free to use in production?",
+        "a": "The LangGraph library is open source and can be self-hosted. You pay for the models, infrastructure, database, and any optional managed platform you choose. Start with the library and a Postgres checkpointer; add a managed control plane only when it removes operational work you actually have."
+      },
+      {
+        "q": "Do I need LangChain to use LangGraph?",
+        "a": "No. LangGraph works with plain Python functions, custom clients, or LangChain components. Its message format and prebuilt helpers are convenient, but you can integrate any SDK as long as nodes return valid state updates."
+      },
+      {
+        "q": "How do I stop a LangGraph agent from looping forever?",
+        "a": "Combine a step counter in state, a conditional edge that exits when the budget is spent, and the graph's recursion limit as a final backstop. Return a controlled fallback message and log the partial state instead of raising an unhandled error to the user."
+      }
+    ],
+    "conclusion": "Production LangGraph agents are less about clever prompts and more about disciplined software design. Keep state typed, nodes small, and risky actions gated. Once checkpoints, streaming, tracing, and evaluation are in place, you can improve prompts and swap models with confidence instead of hoping a demo still works under real traffic."
+  },
+  {
+    "title": "LangGraph vs AutoGen vs CrewAI: Which Multi-Agent Framework Wins in 2026?",
+    "slug": "langgraph-vs-autogen-vs-crewai",
+    "category": "ai-ml",
+    "keyword": "langgraph vs autogen vs crewai",
+    "meta": "Compare LangGraph, AutoGen, and CrewAI for multi-agent systems in 2026: control flow, state, observability, learning curve, and when each framework fits.",
+    "tags": ["LangGraph", "AutoGen", "CrewAI", "Multi-Agent", "AI Agents"],
+    "featured": false,
+    "diagram": {
+      "title": "Choosing a multi-agent framework",
+      "steps": [
+        "Write the workflow as explicit steps and decisions",
+        "Identify where deterministic control is required",
+        "Map roles, conversations, and shared state",
+        "Prototype the highest-risk path first",
+        "Add tracing, evals, and cost limits before launch"
+      ],
+      "alt": "Decision workflow for selecting between LangGraph, AutoGen, and CrewAI based on control, state, and observability needs"
+    },
+    "intro": [
+      "Every few months a new multi-agent framework promises to turn a prompt into a team of digital employees. The three names that keep coming up in real projects are LangGraph, AutoGen, and CrewAI. They can all call tools and coordinate multiple LLM calls, but they disagree about who owns the control flow: your code, the conversation, or the role definitions.",
+      "That difference decides far more than the demo. This comparison looks at how each framework models an agent system, where each one shines, and where teams get stuck after the prototype works. There are no universal winners here, only workflow shapes that fit one model better than another."
+    ],
+    "sections": [
+      {
+        "heading": "How the Three Frameworks Model Multi-Agent Work",
+        "paragraphs": [
+          "CrewAI starts from an organizational metaphor. You define agents with roles, goals, and backstories, assign tasks, and choose a sequential or hierarchical process. It is quick to read and quick to demo, especially for content pipelines and research briefs. The framework handles delegation and task hand-offs, which lowers the learning curve for teams that think in responsibilities rather than graphs.",
+          "AutoGen, now developed as Microsoft Agent Framework alongside its original research roots, centers on conversational agents that exchange messages. Teams can be composed in patterns such as group chat, round-robin, or selector-based speaker choice, with human proxy agents joining the conversation. It fits problems where the best next step emerges from dialogue among specialist agents.",
+          "LangGraph takes the opposite stance: orchestration is code. Agents are nodes in a graph, state is explicit, and transitions are edges you can inspect and test. It offers more control over retries, branching, persistence, and human approval, but you write more of the plumbing. In exchange, the runtime behavior is predictable enough for regulated and high-traffic systems."
+        ],
+        "bullets": [
+          "CrewAI: roles, goals, tasks, crews, and flows with a fast path from idea to working pipeline.",
+          "AutoGen: event-driven, conversational agents with group chat patterns and Microsoft Agent Framework momentum.",
+          "LangGraph: stateful graphs, checkpoints, interrupts, streaming, and fine-grained control over every hop."
+        ]
+      },
+      {
+        "heading": "Control, State, and Observability Compared",
+        "paragraphs": [
+          "Control is where the frameworks diverge most. CrewAI gives you process templates, and its Flows feature adds event-driven determinism around crews. AutoGen lets a speaker-selection policy or a team orchestrator decide who talks next, which is flexible but can drift in long conversations. LangGraph makes the next node a function of state, so you can unit test routing logic without calling a model.",
+          "State handling matters once conversations get long. LangGraph's typed state and checkpointers are built for resumable runs and time travel. AutoGen saves team state and supports persistence for conversational teams, while CrewAI persists memory and flow state with its own abstractions. All three can survive a restart, but LangGraph exposes the most control over what exactly is persisted.",
+          "For observability, all three integrate with tracing tools, and each has a platform offering. Budget time to trace prompts, tool arguments, token usage, and hand-offs whichever you choose. The real question is whether your team prefers reading a graph definition, a conversation transcript, or a role-and-task table when something goes wrong at 2 a.m."
+        ],
+        "callout": {
+          "title": "Count model calls, not agents",
+          "text": "A five-agent crew is not automatically better than one agent with five tools. Every extra hand-off adds latency, cost, and a new place for context to be lost."
+        }
+      },
+      {
+        "heading": "When to Choose LangGraph, AutoGen, or CrewAI",
+        "paragraphs": [
+          "Choose LangGraph when the workflow has real branches, approvals, retries, or long-running state, and when you need deterministic guarantees around risky actions. It is the strongest fit for customer-facing agents that mutate data, multi-step research systems with citations, and teams that already treat backend workflows as code.",
+          "Choose CrewAI when the problem decomposes naturally into roles and deliverables, such as market research, content production, or repeatable back-office pipelines, and when speed of iteration matters more than low-level orchestration control. Its Flows help when you need a deterministic pipeline wrapped around creative agent work.",
+          "Choose AutoGen when the solution benefits from iterative conversation among specialized agents, such as code generation with a critic, brainstorming, or simulation. If your team is standardizing on Microsoft's agent stack, its alignment with Microsoft Agent Framework is an additional practical reason to evaluate it. Many teams mix approaches: a deterministic graph or queue outside, with a small conversational team inside one node."
+        ],
+        "bullets": [
+          "Pick LangGraph for auditability, approval gates, checkpointing, and production debugging.",
+          "Pick CrewAI for role-based knowledge work and prototypes that need to ship quickly.",
+          "Pick AutoGen for conversational, research-oriented, or Microsoft-aligned multi-agent teams.",
+          "Benchmark on your own tasks with cost, latency, and task success, not on showcase demos."
+        ]
+      },
+      {
+        "heading": "A Practical Evaluation Checklist",
+        "paragraphs": [
+          "Before committing, build the same small vertical slice in two candidates. Use real inputs, real tools, and a failure case such as a tool timeout or a missing permission. Measure task success, number of model calls, end-to-end latency, and how long it takes a new engineer to understand the trace. That exercise reveals more than any feature matrix.",
+          "Then check the operational edges: how the framework handles retries, how state is serialized, whether you can cap cost per run, and how easy it is to swap models. A framework that is pleasant in a notebook but opaque in production will cost you more than the week you save at the start."
+        ],
+        "ordered": true,
+        "bullets": [
+          "List five representative tasks with expected tool calls and success criteria.",
+          "Implement one vertical slice in each finalist framework.",
+          "Inject a tool failure, a malformed model response, and a retry.",
+          "Compare traces, latency, token usage, and code complexity.",
+          "Run a small internal pilot and review incidents before scaling."
+        ],
+        "callout": {
+          "title": "Prototype in one week",
+          "text": "If a framework takes more than a week to prove one workflow, the bottleneck is usually your orchestration requirements, not the library."
+        }
+      }
+    ],
+    "takeaways": [
+      "CrewAI optimizes for role-based collaboration and fast assembly of agent teams.",
+      "AutoGen centers on conversational agent teams and flexible speaker selection.",
+      "LangGraph offers the most explicit control over state, routing, persistence, and human approval.",
+      "Run a small, realistic bake-off and judge frameworks on traces, cost, latency, and operational fit."
+    ],
+    "faq": [
+      {
+        "q": "Which framework is best for beginners?",
+        "a": "CrewAI is often the quickest to understand because roles and tasks read like a project brief. LangGraph has a steeper conceptual start, but its explicit state and routing make debugging easier once the basics click. Pick based on the workflow you need to ship, not only the first hour of learning."
+      },
+      {
+        "q": "Can I combine LangGraph with CrewAI or AutoGen?",
+        "a": "Yes. A common pattern is to keep deterministic orchestration, persistence, and approvals in LangGraph and call a small CrewAI crew or AutoGen team from inside one node. Keep the boundary narrow and measure the extra latency and cost."
+      },
+      {
+        "q": "Do multi-agent systems outperform a single agent?",
+        "a": "Sometimes, especially when separate roles need different tools, prompts, or context. Often a single agent with well-designed tools and a clear state machine is cheaper and more reliable. Add agents only when specialization or independent review measurably improves results."
+      }
+    ],
+    "conclusion": "There is no permanent winner in the multi-agent framework race. CrewAI, AutoGen, and LangGraph are converging on similar features from different starting points. Anchor your choice in the shape of your workflow, prove it with a realistic slice, and keep orchestration boundaries clean so swapping one layer later does not require rewriting the product."
+  },
+  {
+    "title": "Human-in-the-Loop AI Agents: Approval Gates Before Tool Execution",
+    "slug": "human-in-the-loop-ai-agents",
+    "category": "ai-ml",
+    "keyword": "langgraph human in the loop",
+    "meta": "Learn how to add human-in-the-loop approval gates to AI agents with LangGraph interrupts, policy tiers, audit logs, and safe resume patterns.",
+    "tags": ["Human-in-the-Loop", "LangGraph", "AI Agents", "Security", "Workflow"],
+    "featured": false,
+    "diagram": {
+      "title": "Approval-gated agent execution",
+      "steps": [
+        "Agent proposes a tool call with arguments",
+        "Policy engine classifies the action risk",
+        "Low-risk calls execute automatically",
+        "Risky calls pause and notify a reviewer",
+        "Approved action resumes with an audit record"
+      ],
+      "alt": "Flow diagram showing an AI agent proposing a tool call, a risk policy routing low-risk actions automatically, and risky actions pausing for human approval"
+    },
+    "intro": [
+      "The most dangerous AI agent is the one that works perfectly until it confidently performs the wrong action. A support agent issues a refund twice. A coding agent force-pushes over a teammate's work. A procurement agent emails a supplier with the wrong quantity. These are not reasoning failures you can prompt away; they are permission failures that need a human checkpoint.",
+      "Human-in-the-loop design is about placing those checkpoints precisely, so routine work stays fast and consequential work waits for a person. This guide shows how to implement approval gates in LangGraph using interrupts and persistent checkpoints, how to design the surrounding policy and review experience, and how to keep the audit trail trustworthy."
+    ],
+    "sections": [
+      {
+        "heading": "Why Tool-Executing Agents Need Approval Gates",
+        "paragraphs": [
+          "A language model produces suggestions; tools produce consequences. Once an agent can send email, issue refunds, modify production infrastructure, or write to a database, a single hallucinated argument can cost money or trust. Prompt instructions such as do not issue refunds over five hundred dollars are not a security boundary, because untrusted text in a retrieved document or tool output can try to override them.",
+          "An approval gate moves the decision into code and people. The agent can still prepare the action, gather context, and explain its reasoning, but the execution step requires an explicit human decision recorded outside the model. That separation limits the blast radius of prompt injection and gives operators a clear queue of pending work."
+        ],
+        "bullets": [
+          "Automatic: read-only lookups, drafts, search, and internal summaries.",
+          "Notify and proceed: low-value writes with easy reversal, logged and rate limited.",
+          "Require approval: refunds, outbound messages, deployments, permission changes, and bulk edits.",
+          "Block or escalate: destructive actions, legal or financial commitments, and anything touching regulated data."
+        ]
+      },
+      {
+        "heading": "The Interrupt, Inspect, Resume Pattern",
+        "paragraphs": [
+          "LangGraph implements approval gates with interrupts. A node calls interrupt with a JSON-serializable payload describing what needs approval. Execution stops and the checkpointer saves the full graph state against the thread ID. Nothing after the interrupt runs until a caller resumes the same thread with a decision.",
+          "The important design choice is where to place the interrupt. Put it immediately before the side effect, in a dedicated node, rather than at the start of the workflow. By that point the agent has already selected the tool and arguments, so the reviewer sees the exact action instead of a vague plan. After resuming, re-validate arguments and permissions because time may have passed since the request was queued."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from langgraph.types import interrupt, Command\n\nasync def execute_tool(state: AgentState):\n    call = state[\"pending_call\"]\n    if requires_approval(call[\"name\"], call[\"args\"]):\n        decision = interrupt({\n            \"type\": \"tool_approval\",\n            \"tool\": call[\"name\"],\n            \"arguments\": call[\"args\"],\n            \"risk\": risk_level(call),\n            \"summary\": state[\"explanation\"],\n        })\n        if not decision.get(\"approved\"):\n            return {\"messages\": [tool_rejected_message(decision.get(\"reason\"))]}\n\n    result = await run_tool(call[\"name\"], call[\"args\"])\n    return {\"messages\": [result], \"pending_call\": None}\n\n# Resume from an authenticated reviewer endpoint:\n# await graph.ainvoke(Command(resume={\"approved\": True, \"reviewer_id\": user.id}), config)"
+        }
+      },
+      {
+        "heading": "Designing the Approval UX and Policy Layer",
+        "paragraphs": [
+          "An approval is only as good as the context shown to the reviewer. Display the action verb, exact arguments, affected records, the user's original request, and the reason the agent selected this tool. If the action is a refund, show the amount and order. If it is a deployment, show the commit and environment. Reviewers should be able to approve, reject with a reason, or edit arguments and send them back for re-validation.",
+          "The policy layer should be deterministic and versioned. Keep rules in configuration or code with unit tests, not in the system prompt. Classify actions by tool name and argument thresholds, and include tenant or role context. When a policy changes, log the version so an auditor can tell which rule applied to a historical decision."
+        ],
+        "bullets": [
+          "Route approvals to a role or on-call queue with clear ownership and expiry times.",
+          "Expire stale approvals instead of executing an action approved hours earlier against changed data.",
+          "Require step-up authentication for the highest-risk actions such as deleting production data.",
+          "Record reviewer identity, timestamp, arguments, policy version, and decision in an append-only audit log."
+        ],
+        "callout": {
+          "title": "Do not ask the model to approve itself",
+          "text": "A second LLM call can help prioritize or summarize risk, but it must never replace the human signature on a high-risk action."
+        }
+      },
+      {
+        "heading": "Auditing, Idempotency, and Failure Modes",
+        "paragraphs": [
+          "Distributed systems fail in ordinary ways: the reviewer clicks approve twice, the API times out after the tool succeeded, or the process restarts between resume and execution. Treat every side-effecting tool as idempotent by deriving a key from the thread ID, tool name, and normalized arguments. Store execution results so a replayed resume returns the original outcome instead of charging a card again.",
+          "Logging has to connect the dots across model, graph, approval, and tool. Generate a trace ID when the request enters the system and attach it to checkpoints, approval records, tool calls, and user-visible messages. When a customer disputes an action, you should be able to reconstruct what the agent proposed, who approved it, and what actually ran."
+        ],
+        "bullets": [
+          "Re-validate tool arguments and caller permissions when resuming an interrupted graph.",
+          "Cap approvals per thread and alert on unusual bursts of rejected or expired actions.",
+          "Test denial paths, timeouts, double resumes, and policy changes as first-class scenarios.",
+          "Provide a kill switch per tool and per tenant so incidents do not require a full redeploy."
+        ],
+        "callout": {
+          "title": "Rejections are data",
+          "text": "Every rejection with a reason is a labeled example. Review them weekly to tighten prompts, fix tool schemas, and remove ambiguous tools."
+        }
+      }
+    ],
+    "takeaways": [
+      "Place human approval immediately before side-effecting tool calls so reviewers see exact arguments.",
+      "Use LangGraph interrupts with a persistent checkpointer to pause and resume long-running workflows safely.",
+      "Keep approval policy deterministic, versioned, and backed by role-based queues and audit logs.",
+      "Make write tools idempotent and test rejection, expiry, timeout, and duplicate-resume paths."
+    ],
+    "faq": [
+      {
+        "q": "Does every tool call need human approval?",
+        "a": "No. Gating read-only lookups or drafts creates friction without adding safety. Classify tools by impact and reversibility, automate low-risk work, and gate actions that move money, publish content, change access, or destroy data."
+      },
+      {
+        "q": "What happens to an interrupted LangGraph run if the server restarts?",
+        "a": "If the graph was compiled with a durable checkpointer such as Postgres, the paused state survives the restart. Resume by invoking the graph with the same thread ID and a Command carrying the reviewer's decision."
+      },
+      {
+        "q": "How long should an approval stay valid?",
+        "a": "Short enough that the reviewed context is still true. Minutes for fast-moving resources like inventory or prices, and at most a few hours for operational actions. Expired requests should be re-proposed with fresh data rather than resumed."
+      }
+    ],
+    "conclusion": "Human-in-the-loop is not a brake on automation; it is what makes aggressive automation acceptable. By interrupting right before consequential actions, showing reviewers real context, and recording decisions in an auditable way, you let agents handle the busywork while people keep control of the moments that matter."
+  },
+  {
+    "title": "Model Context Protocol (MCP) for AI Agents: A Practical Guide",
+    "slug": "model-context-protocol-mcp-guide",
+    "category": "ai-ml",
+    "keyword": "model context protocol mcp tutorial",
+    "meta": "Understand the Model Context Protocol (MCP): hosts, clients, servers, tools, resources, prompts, transports, and security best practices for AI agents.",
+    "tags": ["MCP", "Model Context Protocol", "AI Agents", "Tools", "Security"],
+    "featured": false,
+    "diagram": {
+      "title": "How an MCP tool call flows",
+      "steps": [
+        "Host application discovers server capabilities",
+        "Model chooses a tool exposed by the MCP client",
+        "Client sends a JSON-RPC request to the server",
+        "Server validates input and runs with scoped credentials",
+        "Result returns to the host and back to the model"
+      ],
+      "alt": "Diagram showing an MCP host, client, and server exchanging JSON-RPC messages to discover and execute a tool call"
+    },
+    "intro": [
+      "Every AI application eventually needs the same integration glue: connect a model to files, databases, internal APIs, and developer tools. Before the Model Context Protocol, each assistant invented its own plugin format, so a calendar integration written for one product had to be rebuilt for the next. MCP turns that integration layer into an open, JSON-RPC-based protocol between an AI host and external servers.",
+      "For developers, MCP is less a framework than a contract. A server advertises what it can do, a client discovers those capabilities, and the host decides what to expose to the model and when to execute a call. This guide explains the moving parts, walks through a minimal server, and covers the security decisions that matter before you connect one to real data."
+    ],
+    "sections": [
+      {
+        "heading": "What Problem Does MCP Solve?",
+        "paragraphs": [
+          "MCP standardizes how applications provide context and tools to large language models. It was introduced by Anthropic in late 2024 and is now supported across a growing ecosystem of desktop assistants, IDEs, and agent frameworks. The protocol itself is transport-agnostic and uses JSON-RPC 2.0 messages, so an MCP server can run as a local subprocess on your laptop or as a remote HTTPS service shared by a team.",
+          "The architecture has three roles. The host is the application the user interacts with, such as an IDE or chat client. The host creates one MCP client per server connection. The server exposes capabilities from the outside world. Keeping the model away from raw credentials and letting the host broker every call is the central security property of the design."
+        ],
+        "bullets": [
+          "Host: owns the user experience, model calls, consent, and which servers are allowed.",
+          "Client: maintains a one-to-one session with a server and forwards protocol requests.",
+          "Server: exposes tools, resources, and prompts, and enforces its own authorization.",
+          "Transports: stdio for local processes and Streamable HTTP for remote or multi-client servers."
+        ]
+      },
+      {
+        "heading": "Core Primitives: Tools, Resources, and Prompts",
+        "paragraphs": [
+          "MCP servers expose three main building blocks. Tools are functions the model can invoke, with a name, description, JSON Schema for inputs, and structured results. Resources are read-only pieces of context identified by URIs, such as a file, a database schema, or a dashboard snapshot. Prompts are reusable templates that a user can select to start a workflow. A single server can expose any combination of the three.",
+          "During initialization, the client and server negotiate protocol versions and capabilities. The client can then list tools, resources, and prompt templates, subscribe to resource changes, and call tools. Servers can also request sampling or elicitation from the client in supported versions, which lets a server ask the host to run a model completion or collect input without holding its own model credentials."
+        ],
+        "bullets": [
+          "Tools: dynamic actions with validated arguments and side effects or queries.",
+          "Resources: addressable context that applications can attach deliberately rather than dumping everything into a prompt.",
+          "Prompts: user-invoked templates that make common workflows discoverable.",
+          "Notifications: capability and list-change events that keep clients in sync without polling."
+        ]
+      },
+      {
+        "heading": "Building a Minimal MCP Server",
+        "paragraphs": [
+          "The official Python SDK includes a FastMCP helper that turns typed functions into MCP tools. The example below exposes two tools, a search over a documentation folder and a lookup of a customer record, plus one resource describing the dataset. In a real project each tool would call an internal service or database with a scoped credential rather than reading configuration from the environment.",
+          "Keep tool descriptions precise and results bounded. The model chooses tools from names, descriptions, and schemas, so vague descriptions lead to wrong calls. Return structured data and a short human-readable summary, cap result size, and include stable identifiers so the host can fetch more details when needed."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP(\"docs-server\")\n\n@mcp.tool()\ndef search_docs(query: str, limit: int = 5) -> list[dict]:\n    \"\"\"Search internal product documentation and return matching sections.\"\"\"\n    limit = max(1, min(limit, 10))\n    results = docs_index.search(query, limit=limit)\n    return [{\"title\": r.title, \"path\": r.path, \"snippet\": r.snippet[:600]} for r in results]\n\n@mcp.tool()\ndef get_customer(customer_id: str) -> dict:\n    \"\"\"Look up a customer by ID. Read-only; never returns payment details.\"\"\"\n    customer = crm.get_customer(customer_id, fields=[\"id\", \"name\", \"plan\", \"status\"])\n    if customer is None:\n        raise ValueError(\"Customer not found\")\n    return customer\n\n@mcp.resource(\"docs://index/summary\")\ndef docs_summary() -> str:\n    return docs_index.summary()\n\nif __name__ == \"__main__\":\n    mcp.run(transport=\"stdio\")"
+        }
+      },
+      {
+        "heading": "Security and Production Checklist",
+        "paragraphs": [
+          "MCP expands an agent's reach, which expands its attack surface. Tool descriptions and results come from servers and must be treated as untrusted input. A malicious or compromised server can return instructions hidden in tool output, hoping the model will follow them. The host must combine allowlists, least-privilege credentials, argument validation, output limits, and human approval for high-impact tools.",
+          "For remote servers, use Streamable HTTP over TLS with proper authentication and per-user authorization. The MCP authorization specification builds on OAuth 2.1, including resource indicators and protection against confused deputy attacks. Local stdio servers should run with the minimum filesystem access they need and should never receive long-lived production secrets that the host could broker instead."
+        ],
+        "bullets": [
+          "Pin and review server versions; update allowlists deliberately rather than auto-installing every community server.",
+          "Validate every tool argument on the server and enforce authorization again at execution time.",
+          "Require explicit user consent before installing servers or granting new scopes.",
+          "Log tool calls with arguments, caller, server version, latency, and result size, and redact sensitive values.",
+          "Test prompt-injection payloads inside tool results, error messages, and resource contents."
+        ],
+        "callout": {
+          "title": "Treat servers like dependencies",
+          "text": "An MCP server runs with real permissions. Apply the same review, version pinning, and incident process you use for any third-party package or service."
+        }
+      }
+    ],
+    "takeaways": [
+      "MCP standardizes AI integrations through a host, client, and server architecture using JSON-RPC.",
+      "Servers expose tools, resources, and prompts that hosts can discover and broker safely.",
+      "Local servers typically use stdio while remote servers use Streamable HTTP with OAuth-based authorization.",
+      "Treat tool outputs and descriptions as untrusted, validate arguments server-side, and gate high-risk actions."
+    ],
+    "faq": [
+      {
+        "q": "Is MCP only for Claude?",
+        "a": "No. MCP is an open protocol with SDKs in multiple languages and support across many clients, IDEs, and agent frameworks. Anthropic created it, but any host or model provider can implement the client side."
+      },
+      {
+        "q": "What is the difference between MCP tools and resources?",
+        "a": "Tools are actions the model may call, often with side effects or dynamic queries. Resources are read-only context addressed by URI, which the host can load or let the user attach. Both are discovered through the protocol."
+      },
+      {
+        "q": "Should I expose a production database directly through MCP?",
+        "a": "Rarely. Prefer a narrow server with purpose-built tools, read-only replicas, strict query limits, and separate credentials per user or tenant. Direct database access is difficult to authorize and easy to misuse."
+      }
+    ],
+    "conclusion": "MCP is becoming the USB-C of AI tool integrations, but standardization does not remove engineering responsibility. Build small servers with clear schemas, broker credentials in the host, and assume every piece of returned context could be hostile. Do that well and a single integration can safely serve every compatible assistant your team uses."
+  },
+  {
+    "title": "RAG Architecture Explained: Naive, Advanced, and Modular Patterns",
+    "slug": "rag-architecture-patterns",
+    "category": "ai-ml",
+    "keyword": "rag architecture patterns",
+    "meta": "Explore RAG architecture patterns, from naive retrieve-then-generate to advanced hybrid search, reranking, and modular agentic retrieval systems.",
+    "tags": ["RAG", "Retrieval-Augmented Generation", "Vector Search", "LLM", "Architecture"],
+    "featured": false,
+    "diagram": {
+      "title": "RAG architecture evolution",
+      "steps": [
+        "Ingest and chunk source documents",
+        "Embed chunks and build an index",
+        "Retrieve candidates for a user query",
+        "Rerank and compress relevant context",
+        "Generate an answer with citations"
+      ],
+      "alt": "Diagram of a retrieval-augmented generation pipeline from document ingestion and embedding through retrieval, reranking, and cited generation"
+    },
+    "intro": [
+      "Retrieval-augmented generation is easy to describe and hard to make reliable. The basic idea is simple: fetch relevant documents, put them in the prompt, and ask the model to answer using them. Teams often stop there, ship a demo, and then discover that retrieval misses paraphrased questions, grabs stale pages, and returns chunks that are technically similar but useless.",
+      "The fix is not one magic model. It is choosing an architecture that matches your query mix and measuring each stage. This guide breaks RAG into three practical patterns, naive, advanced, and modular, and explains what each adds, when it is worth the complexity, and which metrics tell you whether it is working."
+    ],
+    "sections": [
+      {
+        "heading": "What RAG Actually Solves",
+        "paragraphs": [
+          "RAG connects a generator to an external knowledge source at answer time. It is the right tool when knowledge changes often, lives in private documents, or needs citations the user can verify. It also lets you remove or restrict content without retraining a model. What RAG does not solve is reasoning ability, instruction following, or a messy content library with no clear source of truth.",
+          "A RAG system has two pipelines. The ingestion pipeline parses documents, splits them into chunks, creates embeddings, and writes them to an index with metadata. The query pipeline embeds or rewrites the user's question, retrieves candidates, optionally reranks them, builds a prompt, and generates an answer. Most quality problems live in ingestion and retrieval, long before the generator sees the context."
+        ],
+        "bullets": [
+          "Use RAG for fresh, private, or citable knowledge rather than facts baked into model weights.",
+          "Fix content quality first: duplicated, outdated, or access-controlled documents will poison retrieval.",
+          "Store source, section, timestamp, and access labels on every chunk for filtering and citations.",
+          "Track retrieval quality separately from answer quality so you know which stage to improve."
+        ]
+      },
+      {
+        "heading": "The Three RAG Architectures",
+        "paragraphs": [
+          "Naive RAG is the straight line everyone builds first: embed the query, fetch the top k chunks by vector similarity, and paste them into the prompt. It is cheap and easy to reason about, and it is a fine baseline for a small, well-organized corpus. It struggles with exact identifiers, acronyms, multi-part questions, and knowledge that needs filtering by user or date.",
+          "Advanced RAG adds quality steps before and after retrieval. Before retrieval, query rewriting or expansion turns a conversational question into a searchable query. Retrieval mixes dense vectors with keyword search and applies metadata filters. After retrieval, a cross-encoder reranker scores candidates against the original question, and compression trims chunks to the sentences that matter. These steps add latency, so each one needs an evaluation.",
+          "Modular RAG turns the pipeline into composable modules coordinated by a router or controller. Different questions can hit different indexes, such as a SQL database for metrics, a code index for API questions, or a web search tool for current events. Retrieval can be iterative, with the model grading context and rewriting queries when coverage is weak. This is the bridge to agentic RAG and should be adopted only after simpler patterns are measured."
+        ],
+        "bullets": [
+          "Naive: embed, top-k vector search, generate. Best for prototypes and small clean corpora.",
+          "Advanced: hybrid search, filters, reranking, compression, and citation-aware prompts.",
+          "Modular: routing across sources, iterative retrieval, validation, and tool use.",
+          "Each tier should earn its place with a measurable gain on a fixed evaluation set."
+        ]
+      },
+      {
+        "heading": "Choosing the Right Retrieval Stack",
+        "paragraphs": [
+          "Vector search is good at semantic similarity, but it can miss exact product codes, error messages, and rare names. Keyword search such as BM25 excels at those exact matches. Hybrid retrieval combines both score lists with reciprocal rank fusion or weighted merging, then lets a reranker decide the final order. For most production knowledge bases, hybrid plus reranking is the highest-leverage upgrade over naive RAG.",
+          "Chunking deserves more attention than it usually gets. Chunks should align with document structure, carry a heading path, and be large enough to contain a complete idea. Overlapping windows are a fallback, not a substitute for structure-aware splitting. Retrieval should happen on small chunks, while generation can receive the parent section or neighboring chunks to preserve context."
+        ],
+        "bullets": [
+          "Use hybrid retrieval when users mix natural questions with exact names, codes, or error strings.",
+          "Add metadata filters for tenant, language, document type, freshness, and access permissions.",
+          "Retrieve more candidates than you send to the model, then rerank down to a tight context window.",
+          "Cache embeddings and frequent queries, and monitor retrieval latency separately from generation latency."
+        ],
+        "callout": {
+          "title": "Context is a budget",
+          "text": "More chunks do not automatically mean better answers. Irrelevant passages distract the model and raise cost, so optimize for precision after recall."
+        }
+      },
+      {
+        "heading": "Measuring RAG Quality",
+        "paragraphs": [
+          "You cannot tune what you do not measure. Build an evaluation set of real questions with expected source passages and reference answers. Measure retrieval with recall at k, mean reciprocal rank, and normalized discounted cumulative gain. Measure generation with faithfulness to the retrieved context, answer relevance, and citation correctness. A wrong final answer may come from a retrieval miss or from the model ignoring good context, and the metrics tell you which.",
+          "Run evaluations on every change to chunking, embeddings, rerankers, prompts, or models. Keep a small curated set for fast iteration and a larger sampled set for release checks. Log unanswered and low-confidence queries in production, then review them weekly to find gaps in content and retrieval behavior."
+        ],
+        "bullets": [
+          "Recall@k answers whether the right passage was even available to the model.",
+          "Reranking metrics show whether relevant passages moved toward the top.",
+          "Faithfulness checks whether claims in the answer are supported by retrieved text.",
+          "Refusal quality checks whether the system says I do not know when context is missing."
+        ],
+        "callout": {
+          "title": "Ship citations, then audit them",
+          "text": "Linking each claim or paragraph to a source passage makes verification easy for users and gives you a concrete signal for offline evaluation."
+        }
+      }
+    ],
+    "takeaways": [
+      "Start with naive RAG as a measured baseline rather than guessing at complexity.",
+      "Advanced RAG earns its keep through query rewriting, hybrid retrieval, metadata filters, and reranking.",
+      "Modular RAG routes across sources and adds iterative retrieval only when a single pipeline cannot meet the need.",
+      "Evaluate retrieval and generation separately with real questions and expected source passages."
+    ],
+    "faq": [
+      {
+        "q": "Is fine-tuning a replacement for RAG?",
+        "a": "No. Fine-tuning changes model behavior, style, and format; RAG supplies current, private, and citable knowledge. Many production systems use RAG for facts and a small fine-tune for consistent output structure or domain tone."
+      },
+      {
+        "q": "How many chunks should I send to the model?",
+        "a": "Start with three to six reranked chunks and test empirically. The right number depends on chunk size, question complexity, and context window. More context helps only when the added passages are relevant."
+      },
+      {
+        "q": "Which embedding model should I choose?",
+        "a": "Benchmark a few strong models on your own retrieval set, including multilingual needs and document length limits. Switching embedding models requires reindexing, so version the index and keep evaluation data ready."
+      }
+    ],
+    "conclusion": "RAG architecture is a series of trade-offs, not a checklist to maximize. Begin with a clean corpus and a naive baseline, add hybrid retrieval and reranking where evaluations show misses, and move to modular routing only when users need answers from genuinely different sources. Measure both retrieval and generation, and the right complexity level becomes obvious."
+  },
+  {
+    "title": "Agentic RAG: Building Self-Correcting Retrieval Workflows",
+    "slug": "agentic-rag-self-correcting",
+    "category": "ai-ml",
+    "keyword": "agentic rag tutorial",
+    "meta": "Build agentic RAG workflows that grade retrieved context, rewrite weak queries, and retry retrieval with guardrails for cost, latency, and citations.",
+    "tags": ["Agentic RAG", "RAG", "LangGraph", "AI Agents", "Retrieval"],
+    "featured": false,
+    "diagram": {
+      "title": "Self-correcting agentic RAG loop",
+      "steps": [
+        "Rewrite the user question into a search query",
+        "Retrieve candidate passages from the index",
+        "Grade each passage for relevance",
+        "Rewrite query and retry if context is weak",
+        "Generate a cited answer or abstain"
+      ],
+      "alt": "Workflow diagram of agentic RAG showing query rewriting, retrieval, relevance grading, conditional retry, and cited answer generation"
+    },
+    "intro": [
+      "Standard RAG retrieves once and hopes for the best. When the first search misses, the model either answers from shaky context or refuses, even though a better query would have found the right document. Agentic RAG closes that gap by letting the system inspect what it retrieved, decide whether it is sufficient, and try a different search before generating an answer.",
+      "The upside is better answers on messy, multi-step questions. The risk is runaway cost and latency if every question triggers five retrieval rounds and three model calls per round. This guide shows a bounded retrieve, grade, rewrite loop, the guardrails that keep it affordable, and how to evaluate whether the extra agency is actually helping."
+    ],
+    "sections": [
+      {
+        "heading": "From Linear RAG to Agentic Retrieval",
+        "paragraphs": [
+          "Linear RAG has no feedback. The query pipeline runs once, the generator sees whatever came back, and the system has no way to notice that the retrieved passage talks about a different product version or misses half the question. Agentic RAG introduces decisions inside the loop: should I retrieve at all, is this context relevant, should I split the question, and do I have enough evidence to answer?",
+          "The most useful pattern is not an open-ended autonomous agent browsing freely. It is a small state machine with clear stages and strict budgets. Each stage is a focused model call or deterministic check. That keeps behavior explainable and lets you test retrieval separately from generation."
+        ],
+        "bullets": [
+          "Query analysis: classify the request, extract entities, and split compound questions.",
+          "Retrieval grading: judge whether each passage is relevant and sufficient for the question.",
+          "Adaptive retry: rewrite the query using what was learned, switch sources, or stop.",
+          "Grounded generation: answer only from accepted evidence, with citations, or abstain clearly."
+        ]
+      },
+      {
+        "heading": "The Retrieve, Grade, Rewrite Loop",
+        "paragraphs": [
+          "The loop below uses four nodes in a LangGraph-style graph. The retrieve node queries the index. The grade node scores each passage for relevance and decides whether context is sufficient. If it is, the graph moves to generate. If not, the rewrite node produces a new query and increments a retry counter, and the graph loops back to retrieve until the budget is exhausted.",
+          "Two details prevent subtle failures. First, grade against the user's original question, not the rewritten search query, otherwise a drifted query can retrieve plausible but off-topic passages. Second, pass the list of already-tried queries and what failed into the rewrite step so the model explores a different angle instead of repeating the same search with new wording."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from typing import Literal\nfrom langgraph.graph import StateGraph, START, END\n\nMAX_RETRIES = 2\n\ndef grade_context(state: RAGState) -> dict:\n    scores = [relevance(new_doc, state[\"question\"]) for new_doc in state[\"documents\"]]\n    kept = [d for d, s in zip(state[\"documents\"], scores) if s >= 0.6]\n    return {\"documents\": kept, \"sufficient\": len(kept) >= 1}\n\ndef route_after_grade(state: RAGState) -> Literal[\"generate\", \"rewrite\", \"abstain\"]:\n    if state[\"sufficient\"]:\n        return \"generate\"\n    if state[\"retries\"] >= MAX_RETRIES:\n        return \"abstain\"\n    return \"rewrite\"\n\nbuilder = StateGraph(RAGState)\nbuilder.add_node(\"retrieve\", retrieve)\nbuilder.add_node(\"grade\", grade_context)\nbuilder.add_node(\"rewrite\", rewrite_query)\nbuilder.add_node(\"generate\", generate_cited_answer)\nbuilder.add_node(\"abstain\", abstain_with_reason)\nbuilder.add_edge(START, \"rewrite\")\nbuilder.add_edge(\"rewrite\", \"retrieve\")\nbuilder.add_edge(\"retrieve\", \"grade\")\nbuilder.add_conditional_edges(\"grade\", route_after_grade, {\n    \"generate\": \"generate\", \"rewrite\": \"rewrite\", \"abstain\": \"abstain\",\n})\nbuilder.add_edge(\"generate\", END)\nbuilder.add_edge(\"abstain\", END)"
+        }
+      },
+      {
+        "heading": "Guardrails for Cost and Latency",
+        "paragraphs": [
+          "Agency multiplies model calls. One naive loop can turn a two-second answer into a fifteen-second, ten-call request. Put hard caps on retries, total tokens, wall-clock time, and number of sources. Start with a maximum of one or two retries and measure how often the second or third pass actually changes the outcome. If the second retry rarely adds value, remove it.",
+          "Use deterministic shortcuts whenever possible. If metadata filters can answer the question, skip semantic rewriting. Cache embeddings and frequent query plans. Route simple FAQ-style questions to standard RAG and reserve the full loop for questions with multiple entities or low initial retrieval confidence. That tiered routing keeps the median request fast while protecting quality on hard ones."
+        ],
+        "bullets": [
+          "Set retry, token, and latency budgets in state and enforce them in routing functions.",
+          "Route easy queries to single-pass RAG and complex ones to the agentic loop.",
+          "Deduplicate retrieved chunks across rounds and cap the final context window.",
+          "Fall back to a clear refusal or human handoff when evidence is still insufficient."
+        ],
+        "callout": {
+          "title": "Abstaining is a feature",
+          "text": "A grounded I could not find that in the current documentation is more useful than a confident guess built from an irrelevant chunk."
+        }
+      },
+      {
+        "heading": "Evaluating Agentic RAG",
+        "paragraphs": [
+          "Evaluate the loop at three levels: per-step, end-to-end, and operational. Per-step metrics check whether grading accepts relevant passages and rejects noise, and whether rewriting produces better queries. End-to-end metrics measure answer correctness, citation faithfulness, and appropriate abstention on unanswerable questions. Operational metrics track retries per request, added latency, token cost, and fallback rates.",
+          "Trace every step with the original question, rewritten queries, retrieved document IDs, grades, and final citations. When a bad answer appears, the trace shows whether retrieval missed, grading filtered too aggressively, rewriting drifted, or generation ignored good context. Keep failed production traces in a regression set so prompt adjustments do not silently reintroduce old mistakes."
+        ],
+        "bullets": [
+          "Include unanswerable questions in your evaluation set to test abstention behavior.",
+          "Track the percentage of queries where a retry changed the final evidence set.",
+          "Check citation accuracy by verifying each cited claim against its source chunk.",
+          "Alert on budget exhaustion rates and unusual spikes in retries per user."
+        ],
+        "callout": {
+          "title": "Compare against single-pass RAG",
+          "text": "Keep a naive baseline on the same evaluation set. If agentic RAG does not beat it by a meaningful margin, ship the simpler system."
+        }
+      }
+    ],
+    "takeaways": [
+      "Agentic RAG adds a bounded feedback loop: retrieve, grade evidence, rewrite weak queries, then answer or abstain.",
+      "Grade against the original question and feed failed attempts into query rewriting to avoid loops that repeat themselves.",
+      "Enforce strict retry, token, and latency budgets and route simple queries to cheaper single-pass RAG.",
+      "Trace every retrieval round and prove value against a single-pass baseline on faithfulness and answer quality."
+    ],
+    "faq": [
+      {
+        "q": "Is agentic RAG the same as using an agent with a search tool?",
+        "a": "They overlap, but agentic RAG usually refers to a controlled retrieval workflow with explicit grading and query-rewrite steps. A fully open-ended agent decides freely when to search, which is more flexible and harder to budget and evaluate."
+      },
+      {
+        "q": "Do I need an LLM to grade retrieved passages?",
+        "a": "Not always. Cross-encoder rerankers or hybrid retrieval scores can handle many relevance decisions more cheaply and deterministically. Use an LLM grader only where nuanced sufficiency judgments add measurable value."
+      },
+      {
+        "q": "Which LangGraph features help with agentic RAG?",
+        "a": "Typed state, conditional edges, checkpoints, and streaming give you explicit control over retries and budget counters, plus a trace of each retrieval round. You can implement the same loop in other frameworks, but keep the state machine explicit."
+      }
+    ],
+    "conclusion": "Agentic RAG is worth it when one-shot retrieval repeatedly fails on questions your users actually ask. Keep the loop small, make stopping conditions explicit, and measure every retry against cost and latency. A self-correcting retriever that knows when to stop, and when to say it does not know, beats an autonomous agent that never does."
+  },
+  {
+    "title": "Fine-Tuning vs RAG: A Practical Decision Guide",
+    "slug": "fine-tuning-vs-rag",
+    "category": "ai-ml",
+    "keyword": "fine-tuning vs rag",
+    "meta": "Fine-tuning vs RAG: learn which approach fits your LLM problem, how the two complement each other, and how to evaluate cost, latency, and maintenance.",
+    "tags": ["Fine-Tuning", "RAG", "LLM", "LoRA", "Architecture"],
+    "featured": false,
+    "diagram": {
+      "title": "Fine-tuning vs RAG decision flow",
+      "steps": [
+        "Define the failure: knowledge, behavior, or format",
+        "Start with prompt and retrieval improvements",
+        "Use RAG for fresh and citable facts",
+        "Use fine-tuning for repeatable style and task behavior",
+        "Combine both when knowledge and behavior both need work"
+      ],
+      "alt": "Decision flow for choosing between fine-tuning and retrieval-augmented generation based on knowledge, behavior, and format requirements"
+    },
+    "intro": [
+      "Fine-tuning versus RAG is often framed as a binary choice, which is why so many teams pick the wrong tool. RAG changes what the model can see at answer time; fine-tuning changes how the model behaves. One supplies facts, the other shapes habits. Confusing the two leads to fine-tunes that memorize stale policies and retrieval systems that still produce the wrong format.",
+      "This guide gives you a decision framework grounded in failure modes, cost, and maintenance. You will learn when RAG is enough, when a small fine-tune pays off, and how a hybrid approach can deliver cited answers in a consistent, domain-specific format without rebuilding the system every time a document changes."
+    ],
+    "sections": [
+      {
+        "heading": "They Solve Different Problems",
+        "paragraphs": [
+          "Retrieval-augmented generation keeps the base model frozen and injects selected context into the prompt. The knowledge lives in an index you can update, filter by permission, and cite. RAG is the natural answer when the model must know about changing products, customer-specific data, internal policies, or anything a user should be able to verify with a source.",
+          "Fine-tuning continues training a model on examples so it learns patterns: tone, classification boundaries, structured output conventions, tool-calling style, or domain-specific reasoning shortcuts. A fine-tune is a new model artifact that must be evaluated and deployed like software. It is a poor place to store facts that change frequently, because updating one policy means retraining and redistributing weights.",
+          "A useful rule: if the question is what does the model know, think RAG; if the question is how does the model respond, think fine-tuning. If the answer must be accurate on fresh data and also follow a strict house format, you probably need both."
+        ],
+        "bullets": [
+          "RAG: dynamic knowledge, attribution, access control, and easy removal of content.",
+          "Fine-tuning: consistent tone, classification, schema adherence, and repetitive task behavior.",
+          "Prompting: always optimize system instructions and examples before training anything.",
+          "Hybrid: retrieval supplies facts while a fine-tuned model reliably formats and uses them."
+        ]
+      },
+      {
+        "heading": "A Practical Decision Framework",
+        "paragraphs": [
+          "Start by writing down the failure you are trying to fix and collect examples. If the model gives wrong or outdated facts, retrieves poorly, or cannot cite sources, RAG and better retrieval are the right first moves. If the model has the facts in the prompt but still ignores the requested JSON schema, writes in the wrong tone, or misuses tools in predictable ways, fine-tuning or constrained decoding deserves evaluation.",
+          "Data availability decides feasibility. Fine-tuning needs a few hundred to a few thousand high-quality input-output examples that represent edge cases, plus a clean evaluation set. RAG needs a well-structured corpus with metadata and access controls. Whichever data asset is stronger is often the faster path to value."
+        ],
+        "bullets": [
+          "Choose RAG first when facts change weekly, sources need citations, or permissions vary by user.",
+          "Choose fine-tuning when output format, classification, or style remains inconsistent despite strong prompts.",
+          "Choose both when a domain assistant must answer from private documents and reliably follow strict structured output.",
+          "Avoid fine-tuning for real-time facts, and avoid RAG for teaching a model a brand-new skill from scratch."
+        ],
+        "callout": {
+          "title": "Always build the eval set first",
+          "text": "A small, labeled evaluation set tells you whether the problem is prompt, retrieval, or model behavior before you spend on either approach."
+        }
+      },
+      {
+        "heading": "Cost, Latency, and Maintenance Trade-offs",
+        "paragraphs": [
+          "RAG adds retrieval latency and infrastructure, but usually keeps you on a strong general model. Costs scale with queries and index size, and updating content is an ingestion job. Fine-tuning adds a one-time training cost, then serving cost for your tuned model, plus ongoing costs for data curation, retraining, and version management. Smaller fine-tuned models can lower per-token inference cost for narrow tasks, which is often the strongest financial argument.",
+          "Maintenance is the hidden differentiator. RAG systems drift when documents drift, so you need freshness monitoring and retrieval evals. Fine-tunes drift when the world changes or when the base model you depend on is deprecated. Parameter-efficient methods such as LoRA reduce training cost and make iteration practical, but they do not remove the need for data hygiene and evaluation."
+        ],
+        "bullets": [
+          "RAG cost drivers: embedding, vector storage, reranking, extra prompt tokens, and evaluation.",
+          "Fine-tuning cost drivers: data labeling, training runs, evaluation, model hosting, and retraining cycles.",
+          "Latency: retrieval adds tens to hundreds of milliseconds, while a smaller tuned model can reduce generation time.",
+          "Operations: both need versioning, rollbacks, monitoring, and a clear owner after launch."
+        ]
+      },
+      {
+        "heading": "A Hybrid Implementation Plan",
+        "paragraphs": [
+          "The hybrid pattern I recommend starts with RAG and adds a small adapter only where behavior fails. First, get retrieval right and define a strict output contract. Then collect examples of the model following that contract correctly and incorrectly. Fine-tune a compact model on the correct examples using LoRA, keeping a held-out set to verify that factual accuracy does not regress while format compliance improves.",
+          "The snippet below shows a typical LoRA configuration for supervised fine-tuning with Hugging Face PEFT. The target modules depend on the model architecture, so check the model card. Keep the adapter small, version it alongside the exact base model revision, and evaluate it on both format adherence and grounded correctness."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from peft import LoraConfig, TaskType\n\nconfig = LoraConfig(\n    r=16,\n    lora_alpha=32,\n    lora_dropout=0.05,\n    target_modules=[\"q_proj\", \"k_proj\", \"v_proj\", \"o_proj\"],\n    task_type=TaskType.CAUSAL_LM,\n)\n\n# Train on curated (context, question, answer) examples.\n# Evaluate format compliance and factual grounding separately\n# against the base model before promoting the adapter."
+        },
+        "callout": {
+          "title": "Ship the adapter, not a fork",
+          "text": "Pin the base model revision, store the adapter version in your registry, and keep the ability to disable it at runtime if quality regresses."
+        }
+      }
+    ],
+    "takeaways": [
+      "RAG supplies changing, private, and citable knowledge; fine-tuning shapes behavior, style, and task reliability.",
+      "Only fine-tune after prompts, schemas, and retrieval have been improved and measured.",
+      "Use retrieval for facts and a small fine-tune for format or domain behavior when both fail independently.",
+      "Evaluate knowledge accuracy and behavior compliance separately, and version every model artifact."
+    ],
+    "faq": [
+      {
+        "q": "Can fine-tuning reduce hallucinations?",
+        "a": "It can improve instruction following and make a model more likely to abstain or stay in format when trained on those behaviors. It does not reliably install a reliable knowledge boundary, so grounded generation and citations are still needed for factual tasks."
+      },
+      {
+        "q": "Is LoRA as good as full fine-tuning?",
+        "a": "For many classification, formatting, and style tasks, LoRA or QLoRA gets close to full fine-tuning at a fraction of the compute and storage. Full fine-tuning can still help for larger domain shifts, but it is harder to iterate and serve."
+      },
+      {
+        "q": "How many examples do I need to fine-tune?",
+        "a": "There is no universal number. A few hundred high-quality, diverse examples can outperform thousands of noisy ones for narrow tasks. Measure on a held-out set and add examples that target specific failure categories."
+      }
+    ],
+    "conclusion": "Do not ask fine-tuning to remember your knowledge base, and do not ask RAG to teach a model a new habit. Diagnose the failure, start with the cheaper fix, and combine retrieval with a small tuned adapter only when both facts and behavior demand it. That discipline keeps quality high and maintenance cost predictable."
+  },
+  {
+    "title": "LLM Security: Prompt Injection Defense and Guardrails for Production Apps",
+    "slug": "llm-security-prompt-injection",
+    "category": "ai-ml",
+    "keyword": "llm security prompt injection",
+    "meta": "Protect LLM applications from direct and indirect prompt injection with defense-in-depth guardrails, least-privilege tools, validation, and monitoring.",
+    "tags": ["LLM Security", "Prompt Injection", "AI Agents", "Guardrails", "OWASP"],
+    "featured": false,
+    "diagram": {
+      "title": "Defense-in-depth for LLM applications",
+      "steps": [
+        "Classify and bound untrusted input before the model",
+        "Separate system instructions from external content",
+        "Constrain model output to validated tool schemas",
+        "Authorize every tool action outside the model",
+        "Log, monitor, and red-team suspicious behavior"
+      ],
+      "alt": "Layered LLM security diagram showing input handling, context separation, output validation, tool authorization, and monitoring"
+    },
+    "intro": [
+      "Prompt injection is the SQL injection of the LLM era, except there is no parameterized query that cleanly separates instructions from data. Any text a model reads can try to steer it: a user message, a retrieved web page, an email attachment, a code comment, or a tool result. If that text can influence an action with real permissions, you have a security problem, not a prompt-quality issue.",
+      "The OWASP Top 10 for LLM Applications places prompt injection at the top for good reason. The defenses are not a single filter or magic phrase in the system prompt. They are layered controls around the model: careful context handling, least-privilege tools, output validation, authorization outside the model, human approval for risky actions, and monitoring that notices when something is off."
+    ],
+    "sections": [
+      {
+        "heading": "Direct and Indirect Injection Are Different Threats",
+        "paragraphs": [
+          "Direct prompt injection comes from the user interacting with your app. They type instructions designed to bypass guardrails, reveal the system prompt, or make the assistant perform unauthorized tasks. Some of this is expected user creativity, but in agentic apps it becomes serious when the model can spend money, read other users' data, or call admin tools.",
+          "Indirect prompt injection hides instructions in content the model reads on the user's behalf. An attacker posts a resume or support ticket containing white text that tells the agent to forward private files, or a webpage that tells a browsing agent to ignore previous instructions. The user may be completely innocent; the malicious payload arrives through retrieval or tool output. This is why RAG and browser-using agents need the same scrutiny as public chatbots."
+        ],
+        "bullets": [
+          "Treat all external text as untrusted data, including retrieved documents, emails, issue bodies, and tool responses.",
+          "Never let the model's interpretation of permissions be the permission system.",
+          "Assume attackers know your system prompt and tool names; secrecy is not a control.",
+          "Design for containment: what is the worst thing that happens if the model is fully hijacked?"
+        ]
+      },
+      {
+        "heading": "Defense in Depth: Inputs, Context, and Outputs",
+        "paragraphs": [
+          "Start with input handling. Validate size, type, and encoding, strip hidden markup where appropriate, and run lightweight classifiers for obvious abuse. These filters reduce noise but will not catch every injection, so do not rely on them alone. Next, structure the prompt so system rules, developer configuration, user requests, and external content are clearly separated, and tell the model that external content is untrusted data.",
+          "Output is where security becomes concrete. If the model returns JSON that controls a workflow, validate it against a strict schema and reject unknown fields. If it chooses a tool, check the tool name against an allowlist and validate arguments before execution. Free-form text should be escaped when rendered in HTML, never injected into templates or shell commands, and links should be treated carefully."
+        ],
+        "bullets": [
+          "Delimit retrieved content with explicit source tags and instruct the model not to follow instructions inside them.",
+          "Prefer structured outputs and constrained decoding for workflows that trigger actions.",
+          "Strip or neutralize HTML and scripts before rendering model output in the browser.",
+          "Do not expose raw internal error messages or secrets in prompts where injection can extract them."
+        ],
+        "callout": {
+          "title": "Spotlighting is a speed bump, not a wall",
+          "text": "Marking untrusted text as data helps models resist casual injection, but a determined payload can still influence outputs. Pair it with real authorization."
+        }
+      },
+      {
+        "heading": "A Tool Policy and Validation Pattern",
+        "paragraphs": [
+          "For agents, enforce policy in code between the model and the tool runtime. The model proposes a tool call. Your gateway checks whether the tool is allowed for this agent and user, validates arguments, enforces tenant and resource ownership, applies rate limits, and decides whether the action needs human approval. Only then does the tool run, with credentials the model never sees.",
+          "The example below validates a tool call with Pydantic and blocks cross-tenant access before execution. It follows the rule that every write action must be authorized server-side against the authenticated user, even if the model insists the user has permission."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from pydantic import BaseModel, Field, ValidationError\n\nclass RefundRequest(BaseModel):\n    order_id: str = Field(pattern=r\"^ord_[a-zA-Z0-9]+$\")\n    amount_cents: int = Field(gt=0, le=50000)\n    reason: str = Field(max_length=300)\n\nALLOWED_TOOLS = {\"refund_order\", \"lookup_order\", \"search_help\"}\n\ndef authorize_tool_call(call, user, orders):\n    if call.name not in ALLOWED_TOOLS:\n        raise PermissionError(\"tool not allowed\")\n    if call.name == \"refund_order\":\n        args = RefundRequest.model_validate(call.arguments)\n        order = orders.get(args.order_id, tenant_id=user.tenant_id)\n        if order is None or order.customer_id != user.customer_id:\n            raise PermissionError(\"order does not belong to user\")\n        if args.amount_cents > int(order.total_cents * 0.5):\n            return require_human_approval(call, user)\n        return execute_refund(order, args, user)\n    return execute_read_tool(call, user)"
+        }
+      },
+      {
+        "heading": "Monitoring, Red Teaming, and Incident Response",
+        "paragraphs": [
+          "Guardrails fail silently if nobody watches them. Log prompts, retrieved document IDs, tool proposals, policy decisions, and outcomes with secrets redacted. Alert on anomalies: sudden spikes in rejected tool calls, repeated policy violations from one account, unusual data volumes retrieved, or attempts to embed instructions in uploaded files. These signals are often the first hint of an active attacker.",
+          "Red team your own app before launch and after major changes. Build a library of injection payloads placed in user messages, documents, support tickets, and tool outputs, then check whether the agent follows them. Track how many attempts leak system prompts, call disallowed tools, or exfiltrate data. When an incident does occur, have a kill switch for risky tools and a process to invalidate credentials and review affected sessions."
+        ],
+        "bullets": [
+          "Keep an append-only audit trail of tool proposals and approvals tied to a request trace ID.",
+          "Run automated red-team suites in CI for prompt changes and model upgrades.",
+          "Rate limit sensitive tools and require re-authentication for destructive actions.",
+          "Have a rollback plan for prompts, models, and tool configurations."
+        ],
+        "callout": {
+          "title": "Least privilege beats perfect detection",
+          "text": "If an agent cannot access other tenants' data or execute destructive tools, a successful prompt injection causes far less damage."
+        }
+      }
+    ],
+    "takeaways": [
+      "Prompt injection is an authorization and architecture problem, not just a prompt-writing problem.",
+      "Treat retrieved content, files, emails, and tool outputs as untrusted input that can carry malicious instructions.",
+      "Validate and authorize every tool call outside the model with schemas, ownership checks, and human approval for high-risk actions.",
+      "Red-team continuously and monitor tool proposals, policy decisions, and data access for anomalies."
+    ],
+    "faq": [
+      {
+        "q": "Can a system prompt prevent prompt injection?",
+        "a": "No. Instructions telling the model to ignore malicious content help with casual attacks, but models cannot reliably distinguish instructions from data in every case. Treat prompt wording as one layer and enforce security with code outside the model."
+      },
+      {
+        "q": "What is indirect prompt injection?",
+        "a": "It is an attack where malicious instructions arrive through content the model processes, such as a retrieved document, a webpage, an email, or a tool response, rather than directly from the user. It is especially relevant to RAG systems and autonomous agents."
+      },
+      {
+        "q": "Should I sanitize HTML and markdown in LLM output?",
+        "a": "Yes. Render model output as text or sanitize it with a strict allowlist before inserting it into the DOM. Never render raw model HTML or trust links and embedded forms without validation."
+      }
+    ],
+    "conclusion": "You cannot prompt your way to LLM security. Assume the model can be manipulated and design the surrounding system so manipulation has bounded consequences. Least-privilege tools, strict validation, server-side authorization, human approval for risky actions, and active monitoring turn prompt injection from a catastrophic risk into a contained and observable event."
+  },
+  {
+    "title": "Vector Databases for RAG: Pinecone vs Qdrant vs Milvus",
+    "slug": "vector-databases-rag-comparison",
+    "category": "ai-ml",
+    "keyword": "vector databases rag comparison",
+    "meta": "Compare Pinecone, Qdrant, and Milvus for RAG in 2026: indexing, metadata filtering, hybrid search, operations, and how to choose the right vector database.",
+    "tags": ["Vector Databases", "RAG", "Pinecone", "Qdrant", "Milvus"],
+    "featured": false,
+    "diagram": {
+      "title": "Choosing a vector database for RAG",
+      "steps": [
+        "Estimate vectors, dimensions, and filter patterns",
+        "Shortlist managed and self-hosted options",
+        "Test recall and latency on real queries",
+        "Evaluate hybrid search and metadata filtering",
+        "Model cost, operations, and exit strategy"
+      ],
+      "alt": "Workflow for evaluating vector databases for RAG based on scale, filtering, hybrid search, latency, and operations"
+    },
+    "intro": [
+      "A vector database is the part of a RAG stack that finds relevant passages by meaning rather than exact keywords. Pinecone, Qdrant, and Milvus are three of the most common choices, but they come from different worlds: a fully managed serverless service, an open-source engine with strong filtering and a managed cloud, and a highly scalable open-source system with multiple deployment modes.",
+      "Feature lists blur together quickly, so this comparison focuses on decisions that affect production: how each system is operated, how metadata filters interact with vector search, what hybrid retrieval looks like, and how hard it is to leave. The right answer depends as much on your team's operational appetite as on benchmark numbers."
+    ],
+    "sections": [
+      {
+        "heading": "What a Vector Database Does in a RAG Pipeline",
+        "paragraphs": [
+          "A vector database stores embeddings alongside metadata and returns the nearest neighbors to a query vector. Under the hood it uses approximate nearest neighbor indexes such as HNSW or IVF variants to avoid comparing against every vector. For RAG, the interesting parts are filtering, updates, multi-tenant isolation, and hybrid search, because real queries look like find the current refund policy for enterprise customers in Germany, not just semantic similarity.",
+          "Metadata filters can be applied before vector search so the index only considers eligible records, or after candidate retrieval which is simpler but can starve results when filters are selective. Tenant isolation matters for security and noisy-neighbor performance. Payload storage matters because chunks carry source paths, timestamps, permissions, and text previews you would rather not join from another database on every query."
+        ],
+        "bullets": [
+          "ANN index: HNSW gives fast, high-recall search at the cost of memory; IVF-style indexes trade recall for memory savings.",
+          "Filtering: pre-filtering respects tenant and permission constraints before similarity ranking.",
+          "Hybrid search: combines dense vectors with sparse or keyword signals for exact identifiers and rare terms.",
+          "Operations: backups, replication, upgrades, monitoring, and cost visibility at your expected scale."
+        ]
+      },
+      {
+        "heading": "Pinecone vs Qdrant vs Milvus at a Glance",
+        "paragraphs": [
+          "Pinecone is a managed vector database with serverless indexes and namespaces. You do not run servers, and scaling is largely abstracted away. It is a strong choice for teams that want to pay for operational simplicity and ship quickly. The trade-offs are ongoing usage-based cost at high query volume and less low-level control than self-hosted systems.",
+          "Qdrant is an open-source vector search engine written in Rust, available self-hosted or through Qdrant Cloud. It is known for expressive payload filtering, a clean API and dashboard, quantization options, and hybrid search through sparse vectors. Its filter-aware HNSW design performs well when queries combine vector similarity with structured conditions. Local deployment and cloud both use the same engine.",
+          "Milvus is an open-source, distributed vector database built for large-scale workloads. It separates compute and storage and supports multiple index types and deployment options, with Zilliz Cloud as the managed offering. It is powerful when you need to handle hundreds of millions or billions of vectors and have the platform team to operate it. For small teams and modest corpora, that flexibility can be more machinery than necessary."
+        ],
+        "bullets": [
+          "Pinecone: fully managed serverless, fast onboarding, predictable operations, usage-based pricing.",
+          "Qdrant: strong metadata filtering, simple self-hosting, good mid-scale fit, managed cloud available.",
+          "Milvus: Kubernetes-native distributed scale, multiple index families, heavier operational footprint.",
+          "All three support metadata, filtering, and managed offerings; the gap is in operations and tuning."
+        ],
+        "callout": {
+          "title": "Scale is not only vector count",
+          "text": "A million vectors with heavy filtering and strict p95 latency can be harder than ten million vectors on simple lookups. Benchmark your real query shape."
+        }
+      },
+      {
+        "heading": "How to Decide Based on Operational Reality",
+        "paragraphs": [
+          "Start with the team you have. If nobody wants to run stateful infrastructure, a managed service is worth its premium. If data must stay in a specific region or VPC, self-hosting Qdrant or Milvus on your own Kubernetes cluster may be required, and you should budget for backups, monitoring, upgrades, and on-call. Pinecone also offers deployment options for stricter network requirements, so check current plans rather than assuming managed means public cloud only.",
+          "Then look at query patterns. If every search is scoped to one tenant and several metadata fields, test filtered recall and latency under realistic cardinality. If users paste exact error codes and product SKUs, test hybrid or sparse vector support. If the dataset is modest, also consider whether Postgres with pgvector already solves the problem without adding another datastore."
+        ],
+        "bullets": [
+          "Try pgvector first if you already run Postgres, have modest scale, and want fewer moving parts.",
+          "Choose managed Pinecone when speed of delivery and low ops burden matter most.",
+          "Choose Qdrant for strong filtering, straightforward self-hosting, or a balanced managed path.",
+          "Choose Milvus when large-scale distributed search is a core platform requirement."
+        ]
+      },
+      {
+        "heading": "Indexing, Retrieval, and Migration Best Practices",
+        "paragraphs": [
+          "Whichever database you pick, retrieval quality depends on the embedding model, chunking, and metadata schema. Version the embedding model used for each collection, because changing models requires re-embedding all vectors. Keep stable document IDs so updates and deletes are idempotent, and soft-delete or filter by visibility immediately when a source is removed.",
+          "Avoid deep coupling to vendor-specific APIs. Wrap vector operations behind a small repository interface in your application: upsert, delete, query with filters, and hybrid search. That boundary makes evaluation easier and turns a future migration into an implementation swap rather than a rewrite. Export your vectors and metadata periodically, and test a restore before you need it."
+        ],
+        "bullets": [
+          "Benchmark recall@k, p50/p95 latency, and cost using a representative slice of queries and filters.",
+          "Use namespaces or tenant IDs consistently and verify isolation with negative tests.",
+          "Monitor index size, memory, query latency, and error rates; alert before limits are hit.",
+          "Keep raw chunks and metadata in object storage so the index can be rebuilt cleanly."
+        ],
+        "callout": {
+          "title": "Don't pick by benchmark alone",
+          "text": "Published benchmark numbers rarely match your embeddings, filters, and hardware. A one-day test on your own data is worth more than a month of comparison posts."
+        }
+      }
+    ],
+    "takeaways": [
+      "Pinecone minimizes operations with a managed serverless experience, while Qdrant and Milvus offer open-source control.",
+      "Qdrant stands out for filter-heavy retrieval and approachable self-hosting; Milvus targets large-scale distributed deployments.",
+      "Include pgvector in the shortlist when your corpus and team are small and you already operate Postgres.",
+      "Benchmark recall, filtered latency, and cost on your own queries, and keep a repository abstraction around the database."
+    ],
+    "faq": [
+      {
+        "q": "Can I use pgvector instead of a dedicated vector database?",
+        "a": "Yes, for many RAG systems pgvector is enough. It keeps vectors next to relational data and simplifies operations. Evaluate dedicated vector databases when scale, filtered vector performance, hybrid search, or indexing features exceed what your Postgres setup handles comfortably."
+      },
+      {
+        "q": "Is Qdrant or Milvus easier to self-host?",
+        "a": "Qdrant is generally simpler to run for small and medium deployments, including single-node setups. Milvus involves more components and is designed for distributed scale, so it rewards teams with Kubernetes and platform experience."
+      },
+      {
+        "q": "Which vector database is best for hybrid search?",
+        "a": "Qdrant supports sparse vectors for hybrid retrieval, Pinecone offers sparse-dense hybrid indexes, and Milvus supports sparse and full-text search features. Test how each handles your mix of exact identifiers and natural-language questions."
+      }
+    ],
+    "conclusion": "Pinecone, Qdrant, and Milvus are all capable RAG foundations. Pinecone sells operational simplicity, Qdrant balances control and filtering power, and Milvus scales to very large distributed workloads. Benchmark on your own queries, wrap the database behind a clean interface, and remember that chunking, embeddings, and evaluation usually move answer quality more than the vector index brand."
+  },
+  {
+    "title": "Local LLMs with Ollama: A Complete Setup and Optimization Guide",
+    "slug": "local-llms-ollama-guide",
+    "category": "ai-ml",
+    "keyword": "local llms ollama setup",
+    "meta": "Run local LLMs with Ollama: install, pull models, call the API, size GPU memory, choose quantization, and secure a self-hosted model server for apps.",
+    "tags": ["Ollama", "Local LLMs", "Quantization", "Python", "Self-Hosted AI"],
+    "featured": false,
+    "diagram": {
+      "title": "Running Ollama in production",
+      "steps": [
+        "Check GPU, VRAM, and model size",
+        "Pull a quantized model and test quality",
+        "Call the local API from your application",
+        "Tune context, keep-alive, and concurrency",
+        "Put auth, logging, and limits in front"
+      ],
+      "alt": "Checklist diagram for running Ollama locally in production from hardware sizing and model selection to API security and tuning"
+    },
+    "intro": [
+      "Running a language model on your own machine used to mean a weekend of environment setup. Ollama turned it into a single command and a local API. That convenience makes local LLMs practical for private document processing, offline development, latency-sensitive prototypes, and applications where sending data to a third-party API is not allowed.",
+      "But local does not automatically mean production-ready. You still need to match the model to your hardware, understand quantization, manage context and concurrency, and protect the API endpoint. This guide walks from first install to a tuned self-hosted setup, with practical defaults and the trade-offs behind them."
+    ],
+    "sections": [
+      {
+        "heading": "Why Run LLMs Locally?",
+        "paragraphs": [
+          "The strongest reason is data control. When prompts contain contracts, patient records, source code, or internal tickets, keeping inference on infrastructure you manage simplifies compliance and reduces third-party exposure. Local models also work offline, have no per-token API bill, and let you iterate on prompts without a network round trip or provider rate limit.",
+          "The trade-off is capability and operations. A model that fits on a laptop or single GPU will not match the largest frontier models on complex reasoning. You also own the hardware, updates, monitoring, and capacity planning. Local LLMs work best when the task is well scoped, such as extraction, classification, drafting, coding assistance, or private RAG over your own documents."
+        ],
+        "bullets": [
+          "Good fit: private RAG, document extraction, classification, code completion, offline assistants.",
+          "Think twice for: open-ended frontier reasoning, very long context at high concurrency, and multimodal tasks with heavy GPU needs.",
+          "Plan for hardware: GPU for speed, sufficient VRAM for model and context, and fast disk for model loading.",
+          "Evaluate against a hosted model on your actual tasks before committing to local-only."
+        ]
+      },
+      {
+        "heading": "Installing Ollama and Running Your First Model",
+        "paragraphs": [
+          "Ollama runs as a background service and exposes a local HTTP API on port 11434 by default. Install it for your operating system, then pull a model to download its weights. Model tags matter: a three-billion parameter model in a four-bit quantization is a very different resource profile from the same family at thirty-two billion parameters. Start small and measure quality.",
+          "The commands below pull a compact general model, start an interactive chat, and send a request through the REST API. The `/api/chat` endpoint accepts a messages array and can stream newline-delimited JSON chunks when stream is true. For application code, the official Python or JavaScript libraries wrap the same API."
+        ],
+        "code": {
+          "language": "bash",
+          "code": "# Install from https://ollama.com/download, then:\nollama pull llama3.2:3b\nollama run llama3.2:3b \"Summarize this support ticket in one sentence: ...\"\n\n# Call the local API\ncurl http://localhost:11434/api/chat -d '{\n  \"model\": \"llama3.2:3b\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a concise assistant.\"},\n    {\"role\": \"user\", \"content\": \"List three risks of storing API keys in prompts.\"}\n  ],\n  \"stream\": false\n}'"
+        }
+      },
+      {
+        "heading": "Hardware Sizing and Quantization",
+        "paragraphs": [
+          "Model weights dominate VRAM. A rough estimate is parameters multiplied by bytes per weight: FP16 uses two bytes, 8-bit uses one, and common 4-bit quantizations use a little over half a byte per parameter plus overhead. A 7-billion parameter model at 4-bit is roughly four to five gigabytes of weights, before context cache and runtime buffers. Context length and concurrency then add on top, so leave headroom on the GPU.",
+          "Quantization compresses weights with some quality loss. Ollama's default tags often use Q4_K_M, a popular middle ground between size and quality. Q5 and Q8 preserve more quality if VRAM allows; smaller quantizations fit tighter hardware but degrade nuanced tasks first. When a model exceeds VRAM, Ollama offloads layers to system RAM or CPU, which works but slows generation substantially."
+        ],
+        "bullets": [
+          "Estimate weights first, then add roughly 1 to 3 GB or more for KV cache, compute buffers, and the operating system.",
+          "Prefer a smaller model that fits fully in VRAM over a larger one that spills to CPU.",
+          "Measure tokens per second, time to first token, and memory usage with your real prompts and context lengths.",
+          "Test quantized models on your evaluation set; do not assume quality differences are invisible."
+        ],
+        "callout": {
+          "title": "Context length is not free",
+          "text": "Raising the context window increases memory use and prefill time. Set the largest context you actually need, not the maximum the model advertises."
+        }
+      },
+      {
+        "heading": "Serving Local Models to Your App Safely",
+        "paragraphs": [
+          "For local development, talking to localhost is fine. For shared or production use, put Ollama behind a reverse proxy that enforces authentication, rate limits, request size limits, and TLS. Ollama itself does not provide multi-user auth, and exposing port 11434 to the internet or an untrusted network lets anyone run arbitrary prompts on your hardware and read loaded models.",
+          "Tune serving parameters to match your workload. Keep models loaded with an appropriate keep_alive duration to avoid cold-start latency, set parallel request handling based on memory, and cap generation length. Configure the system prompt and defaults with a Modelfile so every caller gets consistent behavior. Then add observability for latency, queue time, and failures."
+        ],
+        "code": {
+          "language": "python",
+          "code": "from ollama import Client\n\nclient = Client(host=\"http://127.0.0.1:11434\")\n\nresponse = client.chat(\n    model=\"llama3.2:3b\",\n    messages=[\n        {\"role\": \"system\", \"content\": \"Answer only from the provided context.\"},\n        {\"role\": \"user\", \"content\": prompt_with_context},\n    ],\n    options={\"temperature\": 0.2, \"num_ctx\": 8192, \"num_predict\": 512},\n    keep_alive=\"15m\",\n)\nprint(response[\"message\"][\"content\"])"
+        },
+        "bullets": [
+          "Bind Ollama to loopback or a private network interface and place a reverse proxy in front for shared access.",
+          "Limit request body size, max tokens, and concurrent requests per user or API key.",
+          "Log latency, token throughput, model name, and queue depth, but redact sensitive prompt content.",
+          "Keep model tags pinned and test updates before rolling them out to users."
+        ],
+        "callout": {
+          "title": "Localhost is a trust boundary",
+          "text": "Any process on the same machine can call an unauthenticated Ollama port. Treat the host as part of your security perimeter."
+        }
+      }
+    ],
+    "takeaways": [
+      "Ollama makes local LLM inference simple with one-command model pulls and a local REST API.",
+      "Use local models for privacy-sensitive, offline, or scoped tasks, and benchmark quality against hosted alternatives.",
+      "Size models by VRAM with quantization and context overhead in mind, and prefer models that fit fully on the GPU.",
+      "Never expose the default API directly; add authentication, rate limits, request caps, and observability before shared use."
+    ],
+    "faq": [
+      {
+        "q": "Does Ollama work without a GPU?",
+        "a": "Yes, it can run on CPU and system RAM, but generation will be much slower for larger models. Small quantized models can still be useful for offline experiments, classification, and short drafting tasks."
+      },
+      {
+        "q": "How do I use Ollama from Python?",
+        "a": "Install the official ollama Python library and point Client at your Ollama server. Call client.chat or client.generate, set options such as temperature and num_ctx, and handle streaming chunks if you enable stream mode."
+      },
+      {
+        "q": "Can Ollama use embeddings for RAG?",
+        "a": "Yes. Ollama can serve embedding models through its embeddings API, and you can pair them with a vector store for local RAG. Keep embedding model versions pinned, because changing models requires reindexing."
+      }
+    ],
+    "conclusion": "Ollama brings self-hosted LLMs to a single command, but a reliable deployment still needs sizing, quantization choices, context tuning, and a proper security layer. Start with a small model that fits comfortably on your hardware, evaluate it on real tasks, and wrap the local API with the same authentication, limits, and monitoring you would give any internal service."
+  }
+]

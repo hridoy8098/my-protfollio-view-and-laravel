@@ -1,0 +1,838 @@
+[
+  {
+    "title": "Infrastructure as Code with Terraform and AWS: A Practical Guide",
+    "slug": "terraform-aws-infrastructure-as-code",
+    "keyword": "terraform aws infrastructure as code",
+    "meta": "Provision AWS infrastructure with Terraform: modules, state management, workspaces, and CI/CD pipelines. A hands-on guide for modern DevOps teams.",
+    "tags": [
+      "Terraform",
+      "AWS",
+      "DevOps",
+      "IaC",
+      "Cloud"
+    ],
+    "diagram": {
+      "title": "Terraform AWS provisioning workflow",
+      "steps": [
+        "Write Terraform configuration defining AWS resources",
+        "Initialize and download providers",
+        "Plan and review the execution plan",
+        "Apply to create or update infrastructure",
+        "Manage remote state with locking"
+      ]
+    },
+    "intro": [
+      "Infrastructure as Code treats infrastructure like software: versioned, tested, and repeatable. Terraform is the most widely used IaC tool for AWS, letting you define VPCs, EC2 instances, RDS databases, and IAM roles in declarative configuration.",
+      "This guide walks through Terraform modules, state management, workspaces for environments, and integrating Terraform into CI/CD pipelines so infrastructure changes are reviewed like code."
+    ],
+    "sections": [
+      {
+        "heading": "Writing Your First Terraform Configuration",
+        "paragraphs": [
+          "Terraform configuration uses HashiCorp Configuration Language (HCL). You declare resources such as aws_instance, aws_security_group, and aws_db_instance, and Terraform figures out creation order.",
+          "Providers tell Terraform how to talk to AWS. Pin provider versions so a new release does not silently change your infrastructure."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1 in this workflow."
+        }
+      },
+      {
+        "heading": "State Management and Remote State",
+        "paragraphs": [
+          "Terraform state maps configuration to real resources. Store state remotely in Amazon S3 with DynamoDB locking so only one person runs apply at a time.",
+          "State files can contain secrets. Encrypt at rest, restrict S3 access, and never commit state to version control."
+        ]
+      },
+      {
+        "heading": "Modules for Reusable Infrastructure",
+        "paragraphs": [
+          "Modules package reusable infrastructure. Define VPC, compute, and database patterns once and call them with different variables.",
+          "Keep modules small and focused so they are easier to test and maintain."
+        ]
+      },
+      {
+        "heading": "Workspaces for Multiple Environments",
+        "paragraphs": [
+          "Terraform workspaces manage dev, staging, and production from one configuration. Each workspace has its own state.",
+          "Use workspace-specific variable files so each environment has different instance sizes and regions."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Pin provider versions to avoid surprise changes.",
+      "Store state remotely in S3 with DynamoDB locking.",
+      "Package infrastructure into focused, reusable modules.",
+      "Always review terraform plan before applying."
+    ],
+    "faq": [
+      {
+        "q": "Is Terraform free for teams?",
+        "a": "Terraform Open Source is free. Terraform Cloud adds team collaboration, policy as code, and remote run execution for a fee."
+      },
+      {
+        "q": "Can I import existing AWS resources?",
+        "a": "Yes. Use terraform import to bring existing resources under management without recreating them."
+      },
+      {
+        "q": "How do I destroy infrastructure safely?",
+        "a": "Run terraform destroy in a non-production workspace first. Review the plan and back up state before destroying production resources."
+      }
+    ],
+    "conclusion": "Infrastructure as Code turns infrastructure into versioned, reviewable software. With Terraform, remote state, modules, and workspaces, your AWS environments stay consistent, auditable, and safe to change.",
+    "category": "devops-infrastructure",
+    "featured": true
+  },
+  {
+    "title": "Kubernetes for Developers: Pods, Deployments, and Services",
+    "slug": "kubernetes-for-developers-pods-deployments",
+    "keyword": "kubernetes developer guide pods",
+    "meta": "Run containerized applications on Kubernetes: Pods, Deployments, Services, and ConfigMaps. A developer-focused guide to deploying and debugging workloads.",
+    "tags": [
+      "Kubernetes",
+      "Containers",
+      "DevOps",
+      "Docker",
+      "Cloud-native"
+    ],
+    "diagram": {
+      "title": "Kubernetes workload deployment flow",
+      "steps": [
+        "Build and push a container image",
+        "Deployment creates ReplicaSets and Pods",
+        "Service exposes Pods with a stable endpoint",
+        "ConfigMap and Secrets provide configuration"
+      ]
+    },
+    "intro": [
+      "Kubernetes is the standard platform for running containerized applications. It schedules containers, restarts failed ones, scales based on demand, and handles networking between services.",
+      "This guide covers the core Kubernetes objects developers use daily: Pods, Deployments, Services, ConfigMaps, and Secrets, plus how to debug workloads that do not behave."
+    ],
+    "sections": [
+      {
+        "heading": "Pods: The Smallest Deployable Unit",
+        "paragraphs": [
+          "A Pod is the smallest unit in Kubernetes. It wraps one or more containers that share storage and network. Most Pods run a single container.",
+          "Pods are ephemeral. They die and are replaced, so never rely on a Pod's local disk for long-term state."
+        ]
+      },
+      {
+        "heading": "Deployments for Managed Replicas",
+        "paragraphs": [
+          "A Deployment manages identical Pods and handles rolling updates, rollbacks, and scaling. Define replicas and a Pod template, and Kubernetes matches that state.",
+          "Rolling updates replace Pods gradually with no downtime. Roll back to a previous ReplicaSet with one command."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2 in this workflow."
+        }
+      },
+      {
+        "heading": "Services for Stable Networking",
+        "paragraphs": [
+          "Pod IPs change when recreated. A Service gives your application a stable IP and DNS name, load-balancing across healthy Pods.",
+          "ClusterIP is internal only. NodePort and LoadBalancer expose applications outside the cluster."
+        ]
+      },
+      {
+        "heading": "ConfigMaps and Secrets",
+        "paragraphs": [
+          "Do not hardcode configuration or secrets in images. ConfigMaps hold non-sensitive config; Secrets hold passwords and API keys.",
+          "Mount ConfigMaps and Secrets as environment variables or files so the same image works across environments."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use Pods as the smallest deployable unit.",
+      "Manage replicas with Deployments for rolling updates.",
+      "Expose workloads with Services for stable networking.",
+      "Separate configuration with ConfigMaps and Secrets."
+    ],
+    "faq": [
+      {
+        "q": "Do I need Docker to use Kubernetes?",
+        "a": "Kubernetes runs container images, so build images with Docker or a compatible tool before deploying."
+      },
+      {
+        "q": "What is the difference between a Deployment and a Pod?",
+        "a": "A Pod is a single running unit. A Deployment manages many Pods and handles updates, rollbacks, and scaling."
+      },
+      {
+        "q": "How do I debug a Pod that will not start?",
+        "a": "Use kubectl describe pod for events and kubectl logs for container output."
+      }
+    ],
+    "conclusion": "Kubernetes gives developers a consistent platform for deploying and scaling containerized apps. Master Pods, Deployments, Services, and configuration, and you can run workloads anywhere Kubernetes runs.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "Docker Multi-Stage Builds: Smaller, Safer Container Images",
+    "slug": "docker-multi-stage-builds-smaller-images",
+    "keyword": "docker multi-stage build",
+    "meta": "Build smaller, safer Docker images with multi-stage builds. Separate build tools from runtime, reduce attack surface, and speed up deployments.",
+    "tags": [
+      "Docker",
+      "Containers",
+      "DevOps",
+      "Images",
+      "CI/CD"
+    ],
+    "diagram": {
+      "title": "Docker multi-stage build flow",
+      "steps": [
+        "Stage 1 compiles the application",
+        "Stage 2 copies only built artifacts",
+        "Final image has runtime only",
+        "Push smaller image to registry"
+      ]
+    },
+    "intro": [
+      "Docker images often contain compilers, package managers, and source code not needed at runtime. Multi-stage builds let you build in one stage and copy only artifacts into a lean final image.",
+      "This guide shows how to write multi-stage Dockerfiles, slim down base images, and reduce the attack surface of your containers."
+    ],
+    "sections": [
+      {
+        "heading": "From Single-Stage to Multi-Stage",
+        "paragraphs": [
+          "A single-stage Dockerfile installs build tools, compiles, and leaves everything in the image. The result is large and includes tools attackers can use.",
+          "Multi-stage builds use multiple FROM statements. The final stage starts clean and copies only what it needs."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1 in this workflow."
+        }
+      },
+      {
+        "heading": "Choosing Base Images",
+        "paragraphs": [
+          "Base image choice affects size and security. Alpine is small but uses musl libc, which can cause compatibility issues. Distroless images contain only your app and runtime deps.",
+          "Use official language images for builds, then distroless or static images for the final stage."
+        ]
+      },
+      {
+        "heading": "Reducing the Attack Surface",
+        "paragraphs": [
+          "Remove shells, package managers, and unnecessary tools from production images. Without a shell, attackers cannot easily run commands inside the container.",
+          "Run containers as a non-root user. Docker images run as root by default, a privilege escalation risk."
+        ]
+      },
+      {
+        "heading": "Caching and Build Speed",
+        "paragraphs": [
+          "Docker caches layers by instruction order. Copy dependency files and install deps before source so installs are cached when source changes.",
+          "Use .dockerignore to exclude node_modules, .git, and build outputs from the build context."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Separate build and runtime stages with multi-stage Dockerfiles.",
+      "Use distroless or minimal base images for production.",
+      "Run containers as a non-root user.",
+      "Scan images regularly for vulnerabilities."
+    ],
+    "faq": [
+      {
+        "q": "Does multi-stage building slow down CI?",
+        "a": "It can add build time, but smaller images pull and deploy faster, which usually pays off."
+      },
+      {
+        "q": "Can I debug a distroless image?",
+        "a": "Distroless images lack a shell. Keep a debug variant or use ephemeral debug containers in Kubernetes."
+      },
+      {
+        "q": "Is Alpine always the best base image?",
+        "a": "No. Alpine uses musl libc, which can break some runtimes. Distroless is often safer for production."
+      }
+    ],
+    "conclusion": "Multi-stage builds are one of the highest-return Docker practices: smaller images, fewer vulnerabilities, and faster deployments with almost no downside. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "CI/CD Pipelines with GitHub Actions for Docker and Kubernetes",
+    "slug": "github-actions-cicd-docker-kubernetes",
+    "keyword": "github actions ci cd pipeline",
+    "meta": "Build CI/CD pipelines with GitHub Actions: test, build Docker images, deploy to Kubernetes, and protect production with manual approval gates.",
+    "tags": [
+      "GitHub Actions",
+      "CI/CD",
+      "Docker",
+      "Kubernetes",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "GitHub Actions CI/CD pipeline",
+      "steps": [
+        "Push code to a feature branch",
+        "Actions run tests and linting",
+        "Build and push Docker image to registry",
+        "Apply Kubernetes manifest",
+        "Production deployment needs manual approval"
+      ]
+    },
+    "intro": [
+      "CI/CD pipelines turn code changes into deployed software automatically. GitHub Actions is built into GitHub, so you can test, build, and deploy without managing a separate CI server.",
+      "This guide shows how to build pipelines that test on pull requests, build and push Docker images, and deploy to Kubernetes with production approval gates."
+    ],
+    "sections": [
+      {
+        "heading": "Testing on Pull Requests",
+        "paragraphs": [
+          "Run tests, linters, and security scans on every pull request. Block the merge if any check fails so broken code never reaches main.",
+          "Use matrix strategies to test across multiple language versions in parallel."
+        ]
+      },
+      {
+        "heading": "Building and Publishing Docker Images",
+        "paragraphs": [
+          "Build Docker images on the main branch and push to a registry such as GitHub Container Registry, Docker Hub, or Amazon ECR.",
+          "Tag images with the commit SHA so every deployment is traceable to a code version."
+        ]
+      },
+      {
+        "heading": "Deploying to Kubernetes",
+        "paragraphs": [
+          "Deploy updated manifests to Kubernetes with kubectl or a GitOps tool. Update image tags so workloads roll out the new version.",
+          "Use rolling updates or canary releases to reduce risk."
+        ]
+      },
+      {
+        "heading": "Production Approval Gates",
+        "paragraphs": [
+          "Production deployments should require manual approval. Use GitHub Environments with required reviewers so a human confirms before production changes.",
+          "Protect production with deployment rules: trusted branches, status checks, approved reviewers."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Run tests and linting on every pull request.",
+      "Build and push Docker images tagged by commit SHA.",
+      "Deploy to Kubernetes with rolling updates.",
+      "Require manual approval for production environments."
+    ],
+    "faq": [
+      {
+        "q": "Is GitHub Actions free?",
+        "a": "Public repositories get free GitHub Actions minutes. Private repos include a free monthly allowance, then charge for usage."
+      },
+      {
+        "q": "Do I need Kubernetes for CI/CD?",
+        "a": "No. CI/CD works with VMs, serverless, containers, or Kubernetes."
+      },
+      {
+        "q": "Can I roll back a failed deployment?",
+        "a": "Yes. Redeploy the previous image tag or manifest revision to roll back quickly."
+      }
+    ],
+    "conclusion": "CI/CD makes deployment a routine event instead of a stressful occasion. Test on every pull request, build traceable images, deploy safely, and guard production with approval gates.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "Monitoring and Alerting with Prometheus and Grafana",
+    "slug": "prometheus-grafana-monitoring-alerting",
+    "keyword": "prometheus grafana monitoring",
+    "meta": "Monitor infrastructure with Prometheus and Grafana: metrics collection, dashboards, alerts, and SLO tracking for cloud-native systems.",
+    "tags": [
+      "Prometheus",
+      "Grafana",
+      "Monitoring",
+      "DevOps",
+      "Observability"
+    ],
+    "diagram": {
+      "title": "Prometheus and Grafana stack",
+      "steps": [
+        "Prometheus scrapes metrics from targets",
+        "Time-series data is stored locally",
+        "Grafana queries and visualizes metrics",
+        "Alertmanager fires alerts"
+      ]
+    },
+    "intro": [
+      "You cannot operate what you cannot observe. Prometheus collects time-series metrics from your services and infrastructure, and Grafana turns those metrics into dashboards and alerts.",
+      "This guide covers Prometheus scraping, exporters, Grafana dashboards, and alerting rules that catch problems before users do."
+    ],
+    "sections": [
+      {
+        "heading": "Prometheus Scraping and Exporters",
+        "paragraphs": [
+          "Prometheus pulls metrics from targets over HTTP. Applications expose metrics on a /metrics endpoint, and Prometheus scrapes them regularly.",
+          "Exporters expose metrics for systems that cannot instrument themselves: node_exporter, postgres_exporter, redis_exporter."
+        ]
+      },
+      {
+        "heading": "Grafana Dashboards",
+        "paragraphs": [
+          "Grafana queries Prometheus and visualizes results. Build dashboards for request rate, error rate, latency, CPU, memory, and disk usage.",
+          "Use templating so one dashboard works across environments, clusters, and services."
+        ]
+      },
+      {
+        "heading": "Alerting Rules and Alertmanager",
+        "paragraphs": [
+          "Prometheus alerting rules evaluate expressions and fire alerts when thresholds are breached. Alertmanager deduplicates and routes alerts to Slack, email, or PagerDuty.",
+          "Alert on symptoms, not causes. High latency affects users; high CPU may or may not."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3 in this workflow."
+        }
+      },
+      {
+        "heading": "SLOs and Error Budgets",
+        "paragraphs": [
+          "Service Level Objectives define reliability targets, such as 99.9% of requests succeeding. Error budgets track how much unreliability you can afford.",
+          "When the error budget is exhausted, pause new feature work and focus on reliability."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Scrape metrics with Prometheus and exporters.",
+      "Visualize systems with Grafana dashboards.",
+      "Alert on symptoms with clear thresholds.",
+      "Track SLOs and error budgets for reliability decisions."
+    ],
+    "faq": [
+      {
+        "q": "Is Prometheus push or pull?",
+        "a": "Prometheus pulls metrics from targets. Use the Pushgateway only for batch jobs that cannot be scraped."
+      },
+      {
+        "q": "Can Grafana connect to other data sources?",
+        "a": "Yes. Grafana supports Prometheus, Loki, Elasticsearch, InfluxDB, MySQL, PostgreSQL, and more."
+      },
+      {
+        "q": "How many alerts should I have?",
+        "a": "As few as possible. Alert only on conditions requiring immediate human intervention."
+      }
+    ],
+    "conclusion": "Monitoring turns raw metrics into actionable insight. With Prometheus collecting data, Grafana showing it, and alerts routing the right people, you can run systems with confidence.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "Ansible Configuration Management for Server Automation",
+    "slug": "ansible-configuration-management-server-automation",
+    "keyword": "ansible server automation configuration",
+    "meta": "Automate server configuration with Ansible: playbooks, roles, inventory, idempotency, and vault secrets. Provision and manage infrastructure without agents.",
+    "tags": [
+      "Ansible",
+      "DevOps",
+      "Configuration Management",
+      "Linux",
+      "Automation"
+    ],
+    "diagram": {
+      "title": "Ansible playbook execution flow",
+      "steps": [
+        "Write a playbook defining desired state",
+        "Ansible connects via SSH to hosts",
+        "Tasks run idempotently on each host",
+        "Report changed and unchanged states"
+      ]
+    },
+    "intro": [
+      "Ansible automates server configuration without agents. It connects over SSH, runs idempotent tasks, and enforces desired state across your infrastructure.",
+      "This guide covers Ansible playbooks, roles, inventory management, idempotency, and encrypting secrets with Ansible Vault."
+    ],
+    "sections": [
+      {
+        "heading": "Playbooks and Tasks",
+        "paragraphs": [
+          "Ansible playbooks are YAML files that define the desired state of your systems. Each task uses a module such as apt, copy, or template.",
+          "Run playbooks with ansible-playbook. Ansible reports which tasks changed anything and which were already correct."
+        ]
+      },
+      {
+        "heading": "Inventory and Hosts",
+        "paragraphs": [
+          "Inventory files list your target hosts and groups. Use group_vars and host_vars to set variables per group or host.",
+          "Organize inventory by environment: development, staging, production."
+        ]
+      },
+      {
+        "heading": "Roles for Reuse",
+        "paragraphs": [
+          "Roles group related tasks, variables, files, and templates into reusable units. Share roles across projects via Ansible Galaxy.",
+          "Use roles to model web servers, database servers, and load balancers."
+        ]
+      },
+      {
+        "heading": "Ansible Vault for Secrets",
+        "paragraphs": [
+          "Never store passwords or keys in plaintext. Ansible Vault encrypts sensitive files and variables.",
+          "Decrypt vault files at runtime with a password or vault key file."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Automate without agents using SSH.",
+      "Write idempotent playbooks that enforce desired state.",
+      "Organize hosts with inventory and group variables.",
+      "Encrypt secrets with Ansible Vault."
+    ],
+    "faq": [
+      {
+        "q": "Does Ansible require an agent?",
+        "a": "No. Ansible connects over SSH and needs only Python on target hosts."
+      },
+      {
+        "q": "What is idempotency?",
+        "a": "Idempotency means running a task multiple times produces the same result without duplicate changes."
+      },
+      {
+        "q": "Can Ansible manage Windows?",
+        "a": "Yes, Ansible supports Windows over WinRM in addition to Linux over SSH."
+      }
+    ],
+    "conclusion": "Ansible makes server automation accessible and agentless. Write idempotent playbooks, organize with roles, encrypt secrets, and manage infrastructure as code. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "Docker Compose for Local Development Environments",
+    "slug": "docker-compose-local-development-environments",
+    "keyword": "docker compose local development",
+    "meta": "Run multi-container local development environments with Docker Compose: services, networks, volumes, and hot-reloading for faster onboarding.",
+    "tags": [
+      "Docker",
+      "Docker Compose",
+      "Local Development",
+      "Containers",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "Docker Compose local dev flow",
+      "steps": [
+        "Define services in compose.yaml",
+        "Compose builds and starts containers",
+        "Services communicate over internal network",
+        "Volumes persist data and enable hot-reload"
+      ]
+    },
+    "intro": [
+      "Docker Compose defines and runs multi-container Docker applications. Use it to spin up databases, caches, and app servers locally with one command.",
+      "This guide covers Compose services, networking, volumes, environment variables, and hot-reloading for local development. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Services and compose.yaml",
+        "paragraphs": [
+          "A Compose file defines services, networks, and volumes. Each service can build from a Dockerfile or use a published image.",
+          "Run docker compose up to start all services and docker compose down to stop them."
+        ]
+      },
+      {
+        "heading": "Networking Between Services",
+        "paragraphs": [
+          "Compose creates an internal network so services reach each other by service name. Publish ports to expose services to your host.",
+          "Use depends_on to express startup ordering between services."
+        ]
+      },
+      {
+        "heading": "Volumes for Persistence and Hot-Reload",
+        "paragraphs": [
+          "Named volumes persist database data across container restarts. Bind-mount your source code into the app container for hot-reloading.",
+          "Use environment variables for per-environment configuration."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3 in this workflow."
+        }
+      },
+      {
+        "heading": "Environment and Profiles",
+        "paragraphs": [
+          "Use .env files for environment-specific values. Compose profiles let you start optional services such as debug tools.",
+          "Keep secrets out of Compose files; use Docker secrets or an external vault."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Define multi-service apps in one compose.yaml file.",
+      "Persist data with named volumes.",
+      "Hot-reload source with bind mounts.",
+      "Keep secrets out of Compose files."
+    ],
+    "faq": [
+      {
+        "q": "Is Docker Compose for production?",
+        "a": "Compose works for simple production deployments, but Kubernetes suits complex, scalable workloads."
+      },
+      {
+        "q": "How do I rebuild a service?",
+        "a": "Run docker compose up --build to rebuild images and recreate containers."
+      },
+      {
+        "q": "Can I use Compose with Docker Swarm?",
+        "a": "Compose files can be deployed to Swarm stacks with docker stack deploy."
+      }
+    ],
+    "conclusion": "Docker Compose makes local development reproducible. Define services, networks, and volumes once, then start your whole stack with one command. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "NGINX Reverse Proxy and Load Balancing",
+    "slug": "nginx-reverse-proxy-load-balancing",
+    "keyword": "nginx reverse proxy load balancing",
+    "meta": "Configure NGINX as a reverse proxy and load balancer: upstream blocks, SSL termination, caching, and health checks for reliable web delivery.",
+    "tags": [
+      "NGINX",
+      "Reverse Proxy",
+      "Load Balancing",
+      "Web Server",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "NGINX reverse proxy flow",
+      "steps": [
+        "Client request reaches NGINX",
+        "NGINX selects an upstream server",
+        "NGINX forwards and returns the response",
+        "Health checks mark unhealthy servers down"
+      ]
+    },
+    "intro": [
+      "NGINX is a high-performance web server, reverse proxy, and load balancer. It sits in front of your applications, handling SSL, buffering, and traffic distribution.",
+      "This guide covers NGINX upstream blocks, proxy configuration, SSL termination, caching, and health checks. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Reverse Proxy Basics",
+        "paragraphs": [
+          "A reverse proxy forwards client requests to backend servers. NGINX hides your application topology and handles SSL termination centrally.",
+          "Configure proxy_pass to send traffic to your application servers."
+        ]
+      },
+      {
+        "heading": "Load Balancing with Upstreams",
+        "paragraphs": [
+          "The upstream block defines a group of backend servers. NGINX distributes requests using round-robin by default.",
+          "Add weight, max_fails, and fail_timeout to tune load balancing behavior."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2 in this workflow."
+        }
+      },
+      {
+        "heading": "SSL Termination and Caching",
+        "paragraphs": [
+          "Terminate SSL at NGINX so backends receive plain HTTP. Use proxy_cache to cache responses and reduce backend load.",
+          "Set cache keys and expiration based on URL and headers."
+        ]
+      },
+      {
+        "heading": "Health Checks and Resilience",
+        "paragraphs": [
+          "NGINX marks unhealthy upstream servers down and stops sending them traffic. Combine with max_conns and rate limiting.",
+          "Monitor NGINX logs and stub_status for traffic and error insights."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Terminate SSL at NGINX for centralized security.",
+      "Use upstream blocks for load balancing.",
+      "Cache responses with proxy_cache.",
+      "Monitor with stub_status and access logs."
+    ],
+    "faq": [
+      {
+        "q": "Can NGINX load balance WebSocket?",
+        "a": "Yes. Configure proxy_pass with the Upgrade and Connection headers for WebSocket support."
+      },
+      {
+        "q": "How is NGINX different from Apache?",
+        "a": "NGINX uses an event-driven architecture that handles many concurrent connections efficiently."
+      },
+      {
+        "q": "Do I need SSL termination at NGINX?",
+        "a": "Terminating SSL at NGINX simplifies backend configuration and centralizes certificate management."
+      }
+    ],
+    "conclusion": "NGINX is a versatile edge for web delivery. Use it as a reverse proxy, load balancer, and cache to make your applications reliable and fast.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "HashiCorp Vault for Secrets Management",
+    "slug": "hashicorp-vault-secrets-management",
+    "keyword": "hashicorp vault secrets management",
+    "meta": "Manage secrets with HashiCorp Vault: encryption, dynamic secrets, leasing, and access policies. Keep credentials out of code and configuration.",
+    "tags": [
+      "HashiCorp Vault",
+      "Secrets Management",
+      "Security",
+      "DevOps",
+      "Infrastructure"
+    ],
+    "diagram": {
+      "title": "Vault secrets lifecycle",
+      "steps": [
+        "Write a secret to Vault",
+        "Application authenticates with Vault",
+        "Vault issues a leased secret",
+        "Lease expires and secret rotates"
+      ]
+    },
+    "intro": [
+      "HashiCorp Vault centralizes secrets management with encryption, access policies, and dynamic secrets. It keeps credentials out of source code and configuration files.",
+      "This guide covers Vault architecture, authentication methods, dynamic secrets, leasing, and integrating Vault with applications."
+    ],
+    "sections": [
+      {
+        "heading": "Vault Architecture and Storage",
+        "paragraphs": [
+          "Vault stores secrets in a backend such as Consul, Raft, or filesystem. All data is encrypted before being written to storage.",
+          "Seal and unseal operations protect Vault data at startup."
+        ]
+      },
+      {
+        "heading": "Authentication Methods",
+        "paragraphs": [
+          "Vault supports tokens, AppRole, Kubernetes, AWS IAM, and LDAP authentication. Choose the method that matches your platform.",
+          "Applications authenticate to Vault and receive a time-limited token."
+        ]
+      },
+      {
+        "heading": "Dynamic Secrets",
+        "paragraphs": [
+          "Dynamic secrets are generated on demand and expire after a lease. Use them for databases, cloud credentials, and SSH.",
+          "Dynamic secrets reduce the risk of long-lived credential exposure."
+        ]
+      },
+      {
+        "heading": "Access Policies and Leasing",
+        "paragraphs": [
+          "Vault policies define which paths a token can read or write. Apply least-privilege policies to every application.",
+          "Leases expire and must be renewed; Vault revokes leases when they end."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4 in this workflow."
+        }
+      }
+    ],
+    "takeaways": [
+      "Keep credentials out of source code.",
+      "Use dynamic secrets with short leases.",
+      "Apply least-privilege access policies.",
+      "Rotate and revoke secrets through Vault."
+    ],
+    "faq": [
+      {
+        "q": "Is Vault hard to operate?",
+        "a": "Vault has operational complexity, especially high availability and unsealing. Start with a single server for development."
+      },
+      {
+        "q": "Can Vault replace environment variables?",
+        "a": "Yes. Applications can fetch secrets from Vault at runtime instead of reading env vars."
+      },
+      {
+        "q": "What are dynamic secrets?",
+        "a": "Secrets generated on demand with a lease, such as temporary database credentials that expire."
+      }
+    ],
+    "conclusion": "HashiCorp Vault centralizes secrets with encryption, policies, and dynamic credentials. Keep secrets out of code and manage them as a service. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "devops-infrastructure",
+    "featured": false
+  },
+  {
+    "title": "GitOps with Argo CD for Kubernetes Continuous Delivery",
+    "slug": "argocd-gitops-kubernetes-continuous-delivery",
+    "keyword": "argocd gitops kubernetes",
+    "meta": "Practice GitOps with Argo CD: declarative Kubernetes delivery, sync policies, drift detection, and automated rollbacks for cloud-native teams.",
+    "tags": [
+      "Argo CD",
+      "GitOps",
+      "Kubernetes",
+      "Continuous Delivery",
+      "DevOps"
+    ],
+    "diagram": {
+      "title": "Argo CD GitOps flow",
+      "steps": [
+        "Commit Kubernetes manifests to Git",
+        "Argo CD detects the change",
+        "Argo CD syncs the cluster to Git state",
+        "Drift is detected and remediated automatically"
+      ]
+    },
+    "intro": [
+      "GitOps uses Git as the source of truth for Kubernetes deployments. Argo CD continuously compares cluster state to Git and syncs differences.",
+      "This guide covers Argo CD installation, applications, sync policies, drift detection, and automated rollbacks. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Argo CD Applications",
+        "paragraphs": [
+          "An Argo CD Application resource points to a Git repository and a target cluster. It tracks the desired state defined in manifests.",
+          "Create Applications with the Argo CD CLI or UI."
+        ]
+      },
+      {
+        "heading": "Sync Policies",
+        "paragraphs": [
+          "Automated sync applies Git changes to the cluster automatically. Manual sync requires approval before changes are applied.",
+          "Use prune and self-heal options to remove deleted resources and correct drift."
+        ]
+      },
+      {
+        "heading": "Drift Detection and Rollback",
+        "paragraphs": [
+          "Argo CD detects when cluster state diverges from Git. Drift can trigger alerts or automatic remediation.",
+          "Roll back to a previous revision from the Argo CD UI or CLI."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3 in this workflow."
+        }
+      },
+      {
+        "heading": "Progressive Delivery",
+        "paragraphs": [
+          "Combine Argo CD with Argo Rollouts for canary and blue-green deployments. Shift traffic gradually and roll back on metrics anomalies.",
+          "Use analysis templates to validate deployments automatically."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use Git as the source of truth for Kubernetes.",
+      "Let Argo CD sync cluster state to Git.",
+      "Detect and remediate drift automatically.",
+      "Use Argo Rollouts for progressive delivery."
+    ],
+    "faq": [
+      {
+        "q": "Is Argo CD only for Kubernetes?",
+        "a": "Argo CD is built for Kubernetes. Other GitOps tools target different platforms."
+      },
+      {
+        "q": "How is Argo CD different from CI?",
+        "a": "CI builds and tests code. Argo CD handles continuous delivery and deployment to clusters."
+      },
+      {
+        "q": "Do I need Helm for Argo CD?",
+        "a": "No. Argo CD supports raw manifests, Helm, Kustomize, and Jsonnet."
+      }
+    ],
+    "conclusion": "GitOps with Argo CD makes Kubernetes delivery declarative and auditable. Sync clusters to Git, detect drift, and deploy with confidence. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "devops-infrastructure",
+    "featured": false
+  }
+]

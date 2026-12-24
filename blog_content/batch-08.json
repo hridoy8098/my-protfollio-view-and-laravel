@@ -1,0 +1,832 @@
+[
+  {
+    "title": "Smart Contract Security: Common Vulnerabilities and Fixes",
+    "slug": "smart-contract-security-vulnerabilities-fixes",
+    "keyword": "smart contract security vulnerabilities",
+    "meta": "Secure smart contracts on Ethereum and EVM chains: reentrancy, access control, integer overflow, and oracle manipulation with Solidity patterns and audits.",
+    "tags": [
+      "Blockchain",
+      "Smart Contracts",
+      "Security",
+      "Solidity",
+      "Web3"
+    ],
+    "diagram": {
+      "title": "Smart contract security review flow",
+      "steps": [
+        "Write the contract with security patterns",
+        "Run static analysis and tests",
+        "Audit with internal and external reviewers",
+        "Deploy only after fixes and verification"
+      ]
+    },
+    "intro": [
+      "Smart contracts handle value directly, so bugs are expensive and often irreversible. Once deployed, contract code cannot be easily changed, and stolen funds are hard to recover.",
+      "This guide covers the most common smart contract vulnerabilities, Solidity patterns to prevent them, and the review process before deployment."
+    ],
+    "sections": [
+      {
+        "heading": "Reentrancy Attacks",
+        "paragraphs": [
+          "Reentrancy happens when a contract calls an untrusted external contract that calls back before state is updated. The DAO hack is the famous example.",
+          "Use checks-effects-interactions: validate conditions, update state, then interact with external contracts. Or use ReentrancyGuard."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1."
+        }
+      },
+      {
+        "heading": "Access Control",
+        "paragraphs": [
+          "Restrict sensitive functions such as minting, upgrading, and pausing to authorized roles. Use OpenZeppelin's AccessControl or Ownable.",
+          "Never rely on tx.origin for authorization; use msg.sender instead."
+        ]
+      },
+      {
+        "heading": "Integer Overflow and Underflow",
+        "paragraphs": [
+          "Solidity 0.8.0 and later have built-in overflow checks. Older versions need SafeMath libraries.",
+          "Underflow can let users withdraw more than their balance; overflow can corrupt accounting."
+        ]
+      },
+      {
+        "heading": "Oracle Manipulation",
+        "paragraphs": [
+          "Smart contracts depend on off-chain data from oracles. Manipulated price feeds can trigger false liquidations.",
+          "Use decentralized oracle networks, multiple data sources, and time-weighted average prices."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use checks-effects-interactions to stop reentrancy.",
+      "Restrict admin functions with role-based access control.",
+      "Use Solidity 0.8+ for built-in overflow checks.",
+      "Audit contracts before deploying value-bearing code."
+    ],
+    "faq": [
+      {
+        "q": "Can I upgrade a deployed smart contract?",
+        "a": "Not directly. Use proxy patterns for upgradeability, but they add complexity and risks."
+      },
+      {
+        "q": "Is OpenZeppelin safe to use?",
+        "a": "OpenZeppelin contracts are widely audited and community-reviewed. Still review and test them."
+      },
+      {
+        "q": "Do I need a professional audit?",
+        "a": "Yes for contracts holding user funds or significant value. Auditors find logic flaws tools miss."
+      }
+    ],
+    "conclusion": "Smart contract security is unforgiving. Use proven patterns, test aggressively, audit before launch, and remember that code is law on-chain. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": true
+  },
+  {
+    "title": "Decentralized Applications: Architecture and Frontend Integration",
+    "slug": "decentralized-applications-architecture-frontend",
+    "keyword": "dapp architecture web3 frontend",
+    "meta": "Build decentralized applications: smart contract backend, wallet connection with ethers.js, and frontend integration for Ethereum and EVM chains.",
+    "tags": [
+      "Blockchain",
+      "DApp",
+      "Web3",
+      "Solidity",
+      "Frontend"
+    ],
+    "diagram": {
+      "title": "DApp architecture",
+      "steps": [
+        "User connects a wallet to the frontend",
+        "Frontend reads contract state via a provider",
+        "User signs transactions through the wallet",
+        "Confirmed transactions update on-chain state"
+      ]
+    },
+    "intro": [
+      "Decentralized applications combine smart contracts on-chain with traditional frontends off-chain. The blockchain is the backend and database; the wallet is the user's identity and key manager.",
+      "This guide covers DApp architecture, connecting wallets, reading and writing contract data, and handling transaction states in the UI."
+    ],
+    "sections": [
+      {
+        "heading": "DApp Architecture Overview",
+        "paragraphs": [
+          "A DApp has three layers: smart contracts on-chain, an off-chain frontend, and a wallet provider such as MetaMask.",
+          "Store only what must be on-chain. Large files belong in decentralized storage such as IPFS."
+        ]
+      },
+      {
+        "heading": "Connecting Wallets with ethers.js",
+        "paragraphs": [
+          "ethers.js and viem are standard libraries for connecting frontends to Ethereum. Use window.ethereum to detect injected providers.",
+          "Handle connected, disconnected, and chain-changed states in the UI."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Reading and Writing Contract Data",
+        "paragraphs": [
+          "Read contract state with view functions, which are free and need no transaction. Write state with transactions that cost gas.",
+          "Show loading, confirmed, and error states in the UI."
+        ]
+      },
+      {
+        "heading": "Gas and User Experience",
+        "paragraphs": [
+          "Gas costs real money and varies with network demand. Estimate gas before transactions and display estimated costs.",
+          "Batch operations to reduce the number of transactions users must sign."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Separate on-chain contracts from off-chain frontend.",
+      "Connect wallets with ethers.js or viem.",
+      "Read state with view functions; write with transactions.",
+      "Estimate and display gas costs before user signs."
+    ],
+    "faq": [
+      {
+        "q": "Do users need ETH to use a DApp?",
+        "a": "Yes, to pay gas. Some DApps use gas sponsorship so new users can start without ETH."
+      },
+      {
+        "q": "Can I update a deployed contract's frontend?",
+        "a": "Yes. The frontend is off-chain and redeployable; only the contract address is fixed."
+      },
+      {
+        "q": "Is IPFS required for DApps?",
+        "a": "No, but it is useful for decentralized storage of metadata and large content."
+      }
+    ],
+    "conclusion": "DApps blend traditional frontend development with blockchain backends. Connect wallets, read and write contracts clearly, and design for gas. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "Ethereum and EVM Fundamentals for Developers",
+    "slug": "ethereum-evm-fundamentals-developers",
+    "keyword": "ethereum evm fundamentals",
+    "meta": "Understand Ethereum and the EVM: accounts, transactions, gas, blocks, and how smart contracts execute on the Ethereum Virtual Machine.",
+    "tags": [
+      "Ethereum",
+      "EVM",
+      "Blockchain",
+      "Solidity",
+      "Web3"
+    ],
+    "diagram": {
+      "title": "Ethereum transaction flow",
+      "steps": [
+        "User signs a transaction",
+        "Transaction is broadcast to the network",
+        "Validators execute the transaction on the EVM",
+        "State changes are recorded in a new block"
+      ]
+    },
+    "intro": [
+      "Ethereum is a decentralized platform that runs smart contracts. The Ethereum Virtual Machine (EVM) executes contract code deterministically across all nodes.",
+      "This guide covers Ethereum accounts, transactions, gas, blocks, consensus, and how the EVM executes smart contracts."
+    ],
+    "sections": [
+      {
+        "heading": "Accounts and Transactions",
+        "paragraphs": [
+          "Ethereum has two account types: externally owned accounts (controlled by private keys) and contract accounts (controlled by code).",
+          "Transactions transfer ETH or call contract functions and require gas."
+        ]
+      },
+      {
+        "heading": "Gas and Fees",
+        "paragraphs": [
+          "Gas measures computational effort. Users pay gas fees to validators for including and executing transactions.",
+          "Higher gas prices prioritize transactions during network congestion."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "The EVM and Smart Contracts",
+        "paragraphs": [
+          "The EVM executes bytecode deterministically on every node. Smart contracts are deployed as bytecode and storage on-chain.",
+          "Solidity compiles to EVM bytecode for deployment."
+        ]
+      },
+      {
+        "heading": "Blocks and Consensus",
+        "paragraphs": [
+          "Ethereum uses proof-of-stake. Validators propose and attest to blocks, finalizing state changes.",
+          "Finality ensures transactions cannot be reverted after enough confirmations."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Understand EOA and contract accounts.",
+      "Pay gas for every transaction and contract call.",
+      "Smart contracts run as EVM bytecode on every node.",
+      "Finality comes from proof-of-stake consensus."
+    ],
+    "faq": [
+      {
+        "q": "What is the EVM?",
+        "a": "The Ethereum Virtual Machine is the runtime that executes smart contract bytecode on Ethereum nodes."
+      },
+      {
+        "q": "Why does Ethereum need gas?",
+        "a": "Gas prevents spam and pays validators for computation and storage."
+      },
+      {
+        "q": "Can EVM code run on other chains?",
+        "a": "Yes. Many EVM-compatible chains (Polygon, BSC, Avalanche C-chain) run EVM bytecode."
+      }
+    ],
+    "conclusion": "Ethereum and the EVM form the foundation of modern smart contract platforms. Understand accounts, gas, and consensus to build on-chain. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "IPFS Decentralized Storage for Web3",
+    "slug": "ipfs-decentralized-storage-web3",
+    "keyword": "ipfs decentralized storage",
+    "meta": "Store content on IPFS: content addressing, pinning, gateways, and integrating decentralized storage with smart contracts.",
+    "tags": [
+      "IPFS",
+      "Decentralized Storage",
+      "Web3",
+      "Blockchain",
+      "Storage"
+    ],
+    "diagram": {
+      "title": "IPFS content flow",
+      "steps": [
+        "Content is added to IPFS",
+        "IPFS computes a content identifier (CID)",
+        "Content is retrieved by CID from peers",
+        "Pinning keeps content available"
+      ]
+    },
+    "intro": [
+      "IPFS (InterPlanetary File System) is a peer-to-peer network for storing and sharing content addressed by cryptographic hashes.",
+      "This guide covers IPFS content addressing, pinning, gateways, and linking off-chain content to on-chain smart contracts."
+    ],
+    "sections": [
+      {
+        "heading": "Content Addressing",
+        "paragraphs": [
+          "IPFS addresses content by its content identifier (CID), a hash of the content. The same content always has the same CID.",
+          "CIDs let you verify content integrity without trusting the host."
+        ]
+      },
+      {
+        "heading": "Pinning and Availability",
+        "paragraphs": [
+          "IPFS nodes cache content they retrieve. Pinning tells a node to keep content available permanently.",
+          "Use pinning services to ensure your content stays accessible."
+        ]
+      },
+      {
+        "heading": "Gateways",
+        "paragraphs": [
+          "HTTP gateways let browsers access IPFS content without running an IPFS node. Public gateways are convenient but not private.",
+          "Use gateways to serve IPFS content to traditional web clients."
+        ]
+      },
+      {
+        "heading": "Linking IPFS to Smart Contracts",
+        "paragraphs": [
+          "Store only the CID on-chain. Smart contracts reference off-chain content by its immutable hash.",
+          "This pattern is common for NFT metadata and decentralized websites."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Address content by CID for integrity.",
+      "Pin content to keep it available.",
+      "Use gateways for web access.",
+      "Store CIDs on-chain, not large content."
+    ],
+    "faq": [
+      {
+        "q": "Is IPFS a blockchain?",
+        "a": "No. IPFS is a peer-to-peer storage network. It complements blockchains for off-chain content."
+      },
+      {
+        "q": "Can IPFS content be deleted?",
+        "a": "Unpinned content may be garbage collected. Pin content you want to preserve."
+      },
+      {
+        "q": "How do I link IPFS to NFTs?",
+        "a": "Store the IPFS CID as the tokenURI in your NFT smart contract."
+      }
+    ],
+    "conclusion": "IPFS provides decentralized, content-addressed storage. Use CIDs for integrity, pinning for availability, and gateways for web access. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "DeFi Protocols: Risks and Mechanics",
+    "slug": "defi-protocols-risks-mechanics",
+    "keyword": "defi protocols risks",
+    "meta": "Understand decentralized finance protocols: automated market makers, lending, liquidity, and the risks of smart contract finance.",
+    "tags": [
+      "DeFi",
+      "Blockchain",
+      "Web3",
+      "Smart Contracts",
+      "Finance"
+    ],
+    "diagram": {
+      "title": "DeFi protocol interaction",
+      "steps": [
+        "User connects a wallet to a DeFi protocol",
+        "User deposits assets into a pool",
+        "Protocol executes trades or loans on-chain",
+        "User withdraws assets plus yield or fees"
+      ]
+    },
+    "intro": [
+      "Decentralized finance (DeFi) recreates financial services on blockchains using smart contracts: lending, borrowing, trading, and yield without intermediaries.",
+      "This guide covers DeFi mechanics, automated market makers, lending markets, liquidity provision, and key risks."
+    ],
+    "sections": [
+      {
+        "heading": "Automated Market Makers",
+        "paragraphs": [
+          "AMMs like Uniswap use liquidity pools instead of order books. Users trade against pools and prices are determined by pool ratios.",
+          "Liquidity providers earn fees but face impermanent loss."
+        ]
+      },
+      {
+        "heading": "Lending and Borrowing",
+        "paragraphs": [
+          "Protocols like Aave and Compound let users lend assets to earn interest or borrow against collateral.",
+          "Loans are over-collateralized to protect lenders from default."
+        ]
+      },
+      {
+        "heading": "Liquidity Provision and Yield",
+        "paragraphs": [
+          "Users supply liquidity to pools and earn trading fees or farming rewards.",
+          "Yield varies with demand and can be volatile or unsustainable."
+        ]
+      },
+      {
+        "heading": "DeFi Risks",
+        "paragraphs": [
+          "Smart contract bugs, oracle failures, and economic attacks can drain funds. Audit contracts and diversify across protocols.",
+          "Understand impermanent loss, liquidation, and depeg risks before depositing."
+        ],
+        "callout": {
+          "title": "Tip 4",
+          "text": "Practical guidance for point 4."
+        }
+      }
+    ],
+    "takeaways": [
+      "Understand AMMs and liquidity pools.",
+      "Use over-collateralized lending cautiously.",
+      "Earn fees by providing liquidity.",
+      "Assess smart contract and economic risks."
+    ],
+    "faq": [
+      {
+        "q": "Is DeFi safe?",
+        "a": "No. DeFi carries smart contract, economic, and regulatory risks. Only deposit what you can afford to lose."
+      },
+      {
+        "q": "What is impermanent loss?",
+        "a": "A loss liquidity providers can suffer when pool token prices diverge from deposit prices."
+      },
+      {
+        "q": "Are DeFi yields sustainable?",
+        "a": "Many high yields are incentive-driven and decrease as more capital enters."
+      }
+    ],
+    "conclusion": "DeFi offers open financial services but carries real risk. Understand AMMs, lending, liquidity, and dangers before participating. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "NFT Standards: ERC-721 and ERC-1155",
+    "slug": "nft-standards-erc-721-erc-1155",
+    "keyword": "nft standards erc721 erc1155",
+    "meta": "Build non-fungible tokens with ERC-721 and ERC-1155: ownership, metadata, minting, and marketplaces for digital assets.",
+    "tags": [
+      "NFT",
+      "Blockchain",
+      "ERC-721",
+      "ERC-1155",
+      "Web3"
+    ],
+    "diagram": {
+      "title": "NFT minting and transfer flow",
+      "steps": [
+        "Creator mints an NFT to an address",
+        "NFT metadata points to off-chain content",
+        "Owner transfers the NFT on-chain",
+        "Marketplace lists and sells the NFT"
+      ]
+    },
+    "intro": [
+      "Non-fungible tokens (NFTs) represent unique digital assets on a blockchain. ERC-721 and ERC-1155 are the leading Ethereum standards.",
+      "This guide covers NFT standards, metadata, minting, transfers, and building NFT marketplaces. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "ERC-721 Non-Fungible Tokens",
+        "paragraphs": [
+          "ERC-721 represents unique, indivisible tokens. Each token has a distinct ID and owner.",
+          "Use ERC-721 for art, collectibles, and unique game items."
+        ]
+      },
+      {
+        "heading": "ERC-1155 Multi-Token Standard",
+        "paragraphs": [
+          "ERC-1155 supports both fungible and non-fungible tokens in one contract. It is more gas-efficient for batches.",
+          "Use ERC-1155 for games with many item types and editions."
+        ]
+      },
+      {
+        "heading": "Metadata and Content",
+        "paragraphs": [
+          "NFT metadata (name, description, image) is stored off-chain, often on IPFS, and referenced by tokenURI.",
+          "Keep metadata immutable or use controlled update mechanisms."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "Marketplaces and Royalties",
+        "paragraphs": [
+          "Marketplaces let users list, buy, and sell NFTs. Royalty standards let creators earn on secondary sales.",
+          "Implement EIP-2981 for standardized royalty information."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use ERC-721 for unique assets.",
+      "Use ERC-1155 for gas-efficient multi-token contracts.",
+      "Store metadata off-chain on IPFS.",
+      "Implement royalties with EIP-2981."
+    ],
+    "faq": [
+      {
+        "q": "Are NFTs just images?",
+        "a": "No. NFTs are blockchain tokens that can represent images, music, membership, game items, or credentials."
+      },
+      {
+        "q": "Where is NFT art stored?",
+        "a": "Usually off-chain on IPFS or similar; the on-chain token references it via a URI."
+      },
+      {
+        "q": "Can NFTs have royalties?",
+        "a": "Yes. Use EIP-2981 so marketplaces pay creators on secondary sales."
+      }
+    ],
+    "conclusion": "NFTs represent unique digital assets on-chain. Use ERC-721 or ERC-1155, store metadata off-chain, and build marketplaces with royalties. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "Layer 2 Scaling Solutions for Ethereum",
+    "slug": "layer-2-scaling-solutions-ethereum",
+    "keyword": "layer 2 scaling ethereum",
+    "meta": "Scale Ethereum with Layer 2 solutions: rollups, state channels, and sidechains. Reduce fees and increase throughput on Ethereum.",
+    "tags": [
+      "Layer 2",
+      "Ethereum",
+      "Scaling",
+      "Rollups",
+      "Blockchain"
+    ],
+    "diagram": {
+      "title": "Layer 2 transaction flow",
+      "steps": [
+        "User submits a transaction to Layer 2",
+        "L2 processes and batches transactions",
+        "L2 posts compressed data to Ethereum",
+        "Ethereum finalizes the batch"
+      ]
+    },
+    "intro": [
+      "Layer 2 solutions scale Ethereum by processing transactions off the main chain and posting compressed data to Ethereum for security.",
+      "This guide covers rollups, state channels, sidechains, and how to choose an L2 for your application."
+    ],
+    "sections": [
+      {
+        "heading": "Rollups",
+        "paragraphs": [
+          "Rollups execute transactions off-chain and post compressed transaction data to Ethereum. Optimistic and ZK rollups are the two main types.",
+          "Rollups inherit Ethereum's security while greatly increasing throughput."
+        ],
+        "callout": {
+          "title": "Tip 1",
+          "text": "Practical guidance for point 1."
+        }
+      },
+      {
+        "heading": "State Channels",
+        "paragraphs": [
+          "State channels let participants transact off-chain and settle the final state on-chain. Good for frequent, known participants.",
+          "Examples include payment channels and generalized state channels."
+        ]
+      },
+      {
+        "heading": "Sidechains",
+        "paragraphs": [
+          "Sidechains are independent chains with their own consensus, bridged to Ethereum. They offer speed but different trust assumptions.",
+          "Use sidechains when you need EVM compatibility with lower fees and can accept different security."
+        ]
+      },
+      {
+        "heading": "Choosing an L2",
+        "paragraphs": [
+          "Consider security, fees, developer experience, and ecosystem when choosing an L2. Test on testnets first.",
+          "Bridge assets carefully and understand exit times and risks."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use rollups for scalable, secure Ethereum transactions.",
+      "Use state channels for frequent participant transactions.",
+      "Understand sidechain trust trade-offs.",
+      "Bridge assets carefully and test on testnets."
+    ],
+    "faq": [
+      {
+        "q": "Are L2s as secure as Ethereum?",
+        "a": "Rollups inherit Ethereum security. Sidechains have their own trust models and are less secure."
+      },
+      {
+        "q": "How do I move assets to L2?",
+        "a": "Use a bridge to deposit assets to L2 and withdraw them back to Ethereum when needed."
+      },
+      {
+        "q": "Which L2 should I use?",
+        "a": "Depends on your needs: Arbitrum/Optimism (optimistic), zkSync/StarkNet (ZK), or others."
+      }
+    ],
+    "conclusion": "Layer 2 solutions scale Ethereum without sacrificing security. Use rollups for throughput, channels for frequency, and sidechains when appropriate. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "DAO Governance and Token Voting",
+    "slug": "dao-governance-token-voting",
+    "keyword": "dao governance token voting",
+    "meta": "Understand DAO governance: proposals, token voting, delegation, and treasury management for decentralized organizations.",
+    "tags": [
+      "DAO",
+      "Governance",
+      "Blockchain",
+      "Web3",
+      "Tokens"
+    ],
+    "diagram": {
+      "title": "DAO governance proposal flow",
+      "steps": [
+        "Member submits a governance proposal",
+        "Token holders vote on the proposal",
+        "Passed proposals execute on-chain",
+        "Treasury funds are disbursed"
+      ]
+    },
+    "intro": [
+      "Decentralized Autonomous Organizations (DAOs) are member-owned communities with shared treasuries and on-chain governance. This matters because it directly affects reliability, security, and how teams ship software in practice.",
+      "This guide covers DAO governance models, proposal flows, token voting, delegation, and treasury management. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Governance Models",
+        "paragraphs": [
+          "DAOs use token-weighted voting, quadratic voting, or conviction voting to make decisions.",
+          "Choose a model that matches your community's values and resistance to plutocracy."
+        ]
+      },
+      {
+        "heading": "Proposals and Voting",
+        "paragraphs": [
+          "Members submit proposals with on-chain actions. Token holders vote during a voting period.",
+          "Passed proposals are executed automatically by the DAO's governance contract."
+        ]
+      },
+      {
+        "heading": "Delegation",
+        "paragraphs": [
+          "Token holders can delegate voting power to representatives. Delegation increases participation for those who cannot vote on every proposal.",
+          "Delegates should be accountable and transparent about how they vote."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "Treasury Management",
+        "paragraphs": [
+          "DAOs hold treasuries in tokens and NFTs. Multisig wallets and governance-controlled vaults manage disbursements.",
+          "Track spending transparently and fund grants, bounties, and operations."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Choose a governance model for your community.",
+      "Run proposals and votes on-chain.",
+      "Use delegation to increase participation.",
+      "Manage treasury funds transparently."
+    ],
+    "faq": [
+      {
+        "q": "What is a DAO?",
+        "a": "A Decentralized Autonomous Organization is an internet-native community with shared rules and treasury on-chain."
+      },
+      {
+        "q": "Can DAOs be legally recognized?",
+        "a": "Some jurisdictions recognize DAOs or LLC wrappers. Legal status varies by location."
+      },
+      {
+        "q": "What is voting delegation?",
+        "a": "Delegating your voting power to a representative who votes on your behalf."
+      }
+    ],
+    "conclusion": "DAOs enable decentralized governance. Design proposals, voting, delegation, and treasury management to run community-owned organizations. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "Web3 Identity and Wallets",
+    "slug": "web3-identity-wallets",
+    "keyword": "web3 identity wallets",
+    "meta": "Build Web3 identity systems: wallets, signatures, DID, and sign-in with Ethereum for user authentication without passwords.",
+    "tags": [
+      "Web3",
+      "Identity",
+      "Wallets",
+      "Authentication",
+      "Blockchain"
+    ],
+    "diagram": {
+      "title": "Web3 identity flow",
+      "steps": [
+        "User connects a wallet to an application",
+        "Application requests a signature",
+        "User signs a message with their private key",
+        "Application verifies the signature and authenticates"
+      ]
+    },
+    "intro": [
+      "Web3 identity uses cryptographic wallets instead of usernames and passwords. Users prove ownership of an address by signing messages.",
+      "This guide covers wallets, message signing, Sign-In with Ethereum, decentralized identifiers, and identity integration. This matters because it directly affects reliability, security, and how teams ship software in practice."
+    ],
+    "sections": [
+      {
+        "heading": "Wallets and Keys",
+        "paragraphs": [
+          "Wallets manage public-private key pairs. The address is derived from the public key; the private key signs transactions and messages.",
+          "Users control their identity without a central authority."
+        ]
+      },
+      {
+        "heading": "Message Signing",
+        "paragraphs": [
+          "Applications request users to sign messages to prove ownership of an address. Signatures are verified on-chain or off-chain.",
+          "Signing a message costs no gas and does not change state."
+        ],
+        "callout": {
+          "title": "Tip 2",
+          "text": "Practical guidance for point 2."
+        }
+      },
+      {
+        "heading": "Sign-In with Ethereum",
+        "paragraphs": [
+          "SIWE (EIP-4361) standardizes authentication with Ethereum accounts. Users sign a message with domain, nonce, and expiry.",
+          "Applications verify the signature and create a session for the user."
+        ]
+      },
+      {
+        "heading": "Decentralized Identifiers",
+        "paragraphs": [
+          "DIDs are globally unique identifiers that users control. Verifiable credentials let users prove claims without revealing everything.",
+          "Combine wallets with DIDs for portable, user-controlled identity."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Use wallets for user-controlled identity.",
+      "Sign messages to prove address ownership.",
+      "Use SIWE for standardized authentication.",
+      "Combine with DIDs for portable identity."
+    ],
+    "faq": [
+      {
+        "q": "Is Web3 identity anonymous?",
+        "a": "Pseudonymous. Addresses are public but not tied to real identities unless disclosed."
+      },
+      {
+        "q": "Can I recover a lost wallet key?",
+        "a": "No. If the private key and seed phrase are lost, the address is irrecoverable."
+      },
+      {
+        "q": "Does signing cost gas?",
+        "a": "No. Signing messages is off-chain and gas-free; only transactions cost gas."
+      }
+    ],
+    "conclusion": "Web3 identity puts users in control of their keys and identity. Use wallets, signatures, SIWE, and DIDs for passwordless authentication. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  },
+  {
+    "title": "Blockchain for Supply Chain Transparency",
+    "slug": "blockchain-supply-chain-transparency",
+    "keyword": "blockchain supply chain",
+    "meta": "Use blockchain for supply chain transparency: provenance tracking, provenance data, smart contracts, and participant onboarding.",
+    "tags": [
+      "Blockchain",
+      "Supply Chain",
+      "Provenance",
+      "Web3",
+      "Logistics"
+    ],
+    "diagram": {
+      "title": "Supply chain provenance flow",
+      "steps": [
+        "Product is created and registered on-chain",
+        "Each handoff updates the on-chain record",
+        "Participants verify provenance at each step",
+        "Consumers scan to view product history"
+      ]
+    },
+    "intro": [
+      "Blockchain provides immutable, shared records for supply chains. Participants can verify provenance, authenticity, and custody of goods as they move.",
+      "This guide covers blockchain supply chain use cases, provenance tracking, smart contracts, and onboarding participants."
+    ],
+    "sections": [
+      {
+        "heading": "Provenance Tracking",
+        "paragraphs": [
+          "Record each product's origin, batch, and certifications on-chain. Each transfer updates custody and location.",
+          "Consumers and auditors can verify the full history of a product."
+        ]
+      },
+      {
+        "heading": "Smart Contracts for Automation",
+        "paragraphs": [
+          "Smart contracts automate payments on delivery, enforce compliance, and trigger actions when conditions are met.",
+          "Use Oracles to bring real-world events (shipment arrival) on-chain."
+        ]
+      },
+      {
+        "heading": "Participant Onboarding",
+        "paragraphs": [
+          "Onboard suppliers, manufacturers, logistics providers, and retailers with verified identities and roles.",
+          "Use permissioned blockchains or identity layers to control who can write records."
+        ],
+        "callout": {
+          "title": "Tip 3",
+          "text": "Practical guidance for point 3."
+        }
+      },
+      {
+        "heading": "Challenges and Adoption",
+        "paragraphs": [
+          "Blockchain solves data sharing but not data accuracy. Use IoT and audits to ensure physical events match on-chain records.",
+          "Start with a consortium of trusted partners before expanding."
+        ]
+      }
+    ],
+    "takeaways": [
+      "Record provenance immutably on-chain.",
+      "Automate with smart contracts and oracles.",
+      "Onboard participants with verified identity.",
+      "Verify physical data with IoT and audits."
+    ],
+    "faq": [
+      {
+        "q": "Does blockchain prove products are authentic?",
+        "a": "It records claims immutably. You still need audits and IoT to verify physical reality."
+      },
+      {
+        "q": "Public or private blockchain for supply chain?",
+        "a": "Permissioned networks suit supply chains where participants are known and privacy matters."
+      },
+      {
+        "q": "How do I onboard suppliers?",
+        "a": "Provide wallets or identity credentials and train them to record events consistently."
+      }
+    ],
+    "conclusion": "Blockchain brings transparency to supply chains. Record provenance, automate with smart contracts, and verify physical data to build trust. Adopting these practices consistently compounds over time, leading to more stable systems, faster delivery, and greater confidence in every release you ship.",
+    "category": "blockchain-web3",
+    "featured": false
+  }
+]

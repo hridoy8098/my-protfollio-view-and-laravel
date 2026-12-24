@@ -1,0 +1,9 @@
+{
+  "topic": "Building Production-Ready AI Agents with LangGraph",
+  "audience": "Intermediate Python developers familiar with LLMs",
+  "type": "COMPLETE_GUIDE",
+  "tech": "LangGraph, LangChain, Python 3.11+, FastAPI",
+  "instructions": "Include deployment patterns, memory management, human-in-the-loop examples, streaming responses, and error handling. Add comparison with AutoGen and CrewAI. Include production monitoring setup.",
+  "output": "./output/blogs",
+  "publish": false
+}

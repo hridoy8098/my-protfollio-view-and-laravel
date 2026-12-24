@@ -1,0 +1,29 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+/.idea
+/.vscode
+/.fleet
+/.nova
+/.zed
+/.phpactor.json
+Thumbs.db
+.DS_Store
+
+# Cache
+**/__pycache__
+**/*.pyc
+/.phpunit.cache
+/.phpunit.result.cache
+*.log
+
+# Temporary debug/audit scripts (not part of the project)
+_check_*.php
+_audit.php
+_measure.php
+_measure2.php
+_check_payload.php
+_check_all.php
